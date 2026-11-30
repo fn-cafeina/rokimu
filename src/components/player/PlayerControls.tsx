@@ -130,7 +130,7 @@ export function PlayerControls({
                       <Feather name="skip-back" size={22} color="white" style={(!hasPrev || loading) ? { opacity: 0.4 } : undefined} />
                     </AnimatedPressable>
 
-                    <AnimatedPressable onPress={seekBack} disabled={loading} className={`${btn} w-12 h-12`}>
+                    <AnimatedPressable onPress={seekBack} disabled={loading} debounceMs={0} className={`${btn} w-12 h-12`}>
                       <Feather name="rotate-ccw" size={22} color="white" style={loading ? { opacity: 0.4 } : undefined} />
                     </AnimatedPressable>
 
@@ -147,7 +147,7 @@ export function PlayerControls({
                       )}
                     </AnimatedPressable>
 
-                    <AnimatedPressable onPress={seekForward} disabled={loading} className={`${btn} w-12 h-12`}>
+                    <AnimatedPressable onPress={seekForward} disabled={loading} debounceMs={0} className={`${btn} w-12 h-12`}>
                       <Feather name="rotate-cw" size={22} color="white" style={loading ? { opacity: 0.4 } : undefined} />
                     </AnimatedPressable>
 
