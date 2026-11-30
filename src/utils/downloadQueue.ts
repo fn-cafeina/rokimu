@@ -132,12 +132,18 @@ export function classifyFolders(
   const drop: number[] = [];
   const claimed = new Set(keptKeys);
   folders.forEach((folder, index) => {
-    if (!folder.hasPlaylist || folder.record == null) {
+    if (folder.record == null) {
       drop.push(index);
       return;
     }
     const key = keyOf(folder.record);
+    // A folder the index still holds is never deleted: an interrupted download
+    // has its segments on disk and no playlist yet, and the queue resumes it
     if (claimed.has(key)) return;
+    if (!folder.hasPlaylist) {
+      drop.push(index);
+      return;
+    }
     claimed.add(key);
     adopt.push(index);
   });

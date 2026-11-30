@@ -140,6 +140,15 @@ const tracked = classifyFolders(
 );
 assert.deepEqual(tracked, { adopt: [], drop: [] });
 
+// An interrupted download has no playlist yet: the queue resumes it, so its
+// segments must survive the boot sweep
+const interrupted = classifyFolders(
+  new Set([downloadKey("one-piece", "1", "Latino")]),
+  [{ record: record(), hasPlaylist: false }],
+  keyOfRecord,
+);
+assert.deepEqual(interrupted, { adopt: [], drop: [] });
+
 // The same episode in two languages is two folders and two entries
 const languages = classifyFolders(
   new Set([downloadKey("one-piece", "1", "Latino")]),
