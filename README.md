@@ -15,14 +15,18 @@ it remembers where you stopped, and it keeps what you download.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/screenshots/01-explorar.jpg" width="100%" alt="Explorar: el catálogo, con buscador y filtros"></td>
-    <td width="25%"><img src="docs/screenshots/02-detalle.jpg" width="100%" alt="Detalle: sinopsis, géneros, progreso y episodios"></td>
-    <td width="25%"><img src="docs/screenshots/03-idiomas.jpg" width="100%" alt="Un episodio, en Subtitulado, Latino o Castellano"></td>
-    <td width="25%"><img src="docs/screenshots/04-biblioteca.jpg" width="100%" alt="Biblioteca: lo que guardaste"></td>
+    <td width="45%"><img src="docs/screenshots/01-explorar.jpg" width="100%" alt="Explorar: el catálogo, con buscador y filtros"></td>
+    <td width="45%"><img src="docs/screenshots/02-detalle.jpg" width="100%" alt="Detalle: sinopsis, géneros, progreso y episodios"></td>
   </tr>
   <tr>
     <td><sub>Explorar</sub></td>
     <td><sub>Detalle</sub></td>
+  </tr>
+  <tr>
+    <td width="45%"><img src="docs/screenshots/03-idiomas.jpg" width="100%" alt="Un episodio, en Subtitulado, Latino o Castellano"></td>
+    <td width="45%"><img src="docs/screenshots/04-biblioteca.jpg" width="100%" alt="Biblioteca: lo que guardaste"></td>
+  </tr>
+  <tr>
     <td><sub>Un episodio, en tu idioma</sub></td>
     <td><sub>Biblioteca</sub></td>
   </tr>
