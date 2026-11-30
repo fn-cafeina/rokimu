@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { HistoryItem } from "@/types";
+import { withHistoryEntry } from "@/utils/history";
 import { logger } from "@/utils/logger";
 import { storage } from "@/utils/storage";
 
@@ -20,10 +21,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
   },
 
   addToHistory: async (item: HistoryItem) => {
-    const newItem = { ...item, timestamp: Date.now() };
-    const updated = [newItem, ...get().lastViewed.filter(
-      (i) => i.url !== newItem.url || i.number !== newItem.number,
-    )].slice(0, 50);
+    const updated = withHistoryEntry(get().lastViewed, item);
 
     set({ lastViewed: updated });
     try {
