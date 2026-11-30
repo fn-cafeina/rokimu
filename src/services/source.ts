@@ -218,13 +218,12 @@ function parseAnimeDetail(html: string, slug: string): AnimeDetail {
   const status = htmlParser.extractStatusFromHtml(html);
   const episodes = htmlParser.parseEpisodes(html, slug);
 
+  const jsonLd = htmlParser.extractFromJsonLd(html);
   const domSynopsis = htmlParser.extractSynopsisFromDom(html);
-  const jsonLdSynopsis = htmlParser.extractSynopsisFromJsonLd(html);
-  const jsonLdImage = htmlParser.extractImageFromJsonLd(html);
-  const synopsis = rscData.synopsis ?? jsonLdSynopsis ?? domSynopsis ?? meta.description ?? "";
+  const synopsis = rscData.synopsis ?? jsonLd.description ?? domSynopsis ?? meta.description ?? "";
 
-  const image = rscData.poster || (jsonLdImage ?? meta.banner ?? "");
-  const genres = htmlParser.extractGenresFromJsonLd(html);
+  const image = rscData.poster || (jsonLd.image ?? meta.banner ?? "");
+  const genres = jsonLd.genres;
 
   return {
     // The h1 parser yields "" when it misses, so an empty string has to fall through

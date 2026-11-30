@@ -166,41 +166,25 @@ export class HtmlParser {
     return null;
   }
 
-  extractSynopsisFromJsonLd(html: string): string | null {
+  /** The page's JSON-LD block, parsed once for the three fields the detail needs. */
+  extractFromJsonLd(html: string): { description: string | null; image: string | null; genres: string[] } {
+    const empty = { description: null, image: null, genres: [] };
     const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-    if (!jsonLdMatch) return null;
+    if (!jsonLdMatch) return empty;
+    let data: { description?: unknown; image?: unknown; genre?: unknown };
     try {
-      const data = JSON.parse(jsonLdMatch[1]!);
-      return data.description ?? null;
+      data = JSON.parse(jsonLdMatch[1]!);
     } catch {
-      return null;
+      return empty;
     }
-  }
-
-  extractImageFromJsonLd(html: string): string | null {
-    const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-    if (!jsonLdMatch) return null;
-    try {
-      const data = JSON.parse(jsonLdMatch[1]!);
-      if (data.image != null) {
-        if (typeof data.image === "string") return data.image;
-        if (Array.isArray(data.image) && data.image.length > 0) return data.image[0];
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  extractGenresFromJsonLd(html: string): string[] {
-    const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-    if (!jsonLdMatch) return [];
-    try {
-      const data = JSON.parse(jsonLdMatch[1]!);
-      return Array.isArray(data.genre) ? data.genre.map(String) : [];
-    } catch {
-      return [];
-    }
+    let image: string | null = null;
+    if (typeof data.image === "string") image = data.image;
+    else if (Array.isArray(data.image) && data.image.length > 0) image = data.image[0];
+    return {
+      description: typeof data.description === "string" ? data.description : null,
+      image,
+      genres: Array.isArray(data.genre) ? data.genre.map(String) : [],
+    };
   }
 
   extractSynopsisFromRsc(rsc: string, fullHtml: string): string | null {
