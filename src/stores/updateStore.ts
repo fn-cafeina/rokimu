@@ -161,7 +161,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
         // Permission may never have been granted: force the permission
         // screen again next time instead of failing silently forever
         set({ installPermissionGranted: false });
-        void storage.set(INSTALL_PERMISSION_KEY, false);
+        void storage.set(INSTALL_PERMISSION_KEY, false).catch(() => {});
         throw installErr;
       }
       // A dismissal is the user's call: keep the grant, don't show an error
@@ -170,7 +170,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
         return;
       }
       set({ installPermissionGranted: true });
-      void storage.set(INSTALL_PERMISSION_KEY, true);
+      void storage.set(INSTALL_PERMISSION_KEY, true).catch(() => {});
       set({ phase: "ready" });
     } catch (err) {
       logger.error("update", "Download/install failed", err);
@@ -209,7 +209,7 @@ export async function grantInstallPermissionAndDownload(): Promise<void> {
     // later persist could land. A denial surfaces when installApk fails and
     // re-arms the ask.
     useUpdateStore.setState({ installPermissionGranted: true });
-    void storage.set(INSTALL_PERMISSION_KEY, true);
+    void storage.set(INSTALL_PERMISSION_KEY, true).catch(() => {});
     await store.beginDownload();
   } catch (err) {
     logger.error("update", "Permission flow failed", err);

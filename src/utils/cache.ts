@@ -235,6 +235,6 @@ export async function resolveStreamCached(
   // The bridge and the extractor honour the caller signal, so leaving the
   // player cancels the chain instead of letting it finish in the background
   const fresh = await source.resolveStreamUrl(server.url, { signal: options.signal });
-  if (fresh != null) void setCachedStream(server, fresh);
+  if (fresh != null) void setCachedStream(server, fresh).catch(() => {});
   return fresh;
 }
