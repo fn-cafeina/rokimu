@@ -11,6 +11,32 @@ Rokimu is a small client for watching anime on a phone. No feed of
 recommendations, no comments, no profile. You look something up, you watch it,
 it remembers where you stopped, and it keeps what you download.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/01-explorar.jpg" width="200" alt="Explorar: el catálogo, con buscador y filtros"></td>
+    <td><img src="docs/screenshots/02-detalle.jpg" width="200" alt="Detalle: sinopsis, géneros, progreso y episodios"></td>
+    <td><img src="docs/screenshots/03-idiomas.jpg" width="200" alt="Un episodio, en Subtitulado, Latino o Castellano"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Explorar</sub></td>
+    <td align="center"><sub>Detalle</sub></td>
+    <td align="center"><sub>Un episodio, en tu idioma</sub></td>
+  </tr>
+</table>
+
+<img src="docs/screenshots/04-reproductor.jpg" width="100%" alt="El reproductor, en horizontal">
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/05-biblioteca.jpg" width="160" alt="Biblioteca: lo que guardaste"></td>
+    <td><img src="docs/screenshots/06-ajustes.jpg" width="160" alt="Ajustes: actualizaciones, descargas y servidor"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Biblioteca</sub></td>
+    <td align="center"><sub>Ajustes</sub></td>
+  </tr>
+</table>
+
 > [!WARNING]
 > Nothing is hosted here. Episodes come from the site Rokimu reads, so what you
 > can watch depends on that site being reachable from your network.
