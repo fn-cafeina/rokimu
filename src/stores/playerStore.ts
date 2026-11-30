@@ -163,7 +163,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       streamRunner.reset();
       lastServersKey = null;
       lastStreamServer = null;
-      set({ lastLanguage: null, streamEpisodeNumber: null });
+      // The audio language outlives the screen: it is a preference, so the next
+      // episode keeps playing the track the user picked
+      set({ streamEpisodeNumber: null });
     },
   };
 });
