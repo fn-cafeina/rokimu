@@ -85,7 +85,11 @@ export const AnimeEpisodeModal = ({
             <View className="gap-2">
               {Array.from({ length: 2 }).map((_, i) => (
                 <View key={`skel-${i}`} className="flex-row items-center bg-black p-4 rounded-xl">
-                  <Skeleton width={120} height={16} borderRadius={4} />
+                  {/* h-8 matches the real row's action button box so the sheet
+                      keeps its height when the languages arrive */}
+                  <View className="h-8 justify-center">
+                    <Skeleton width={120} height={16} borderRadius={4} />
+                  </View>
                 </View>
               ))}
             </View>

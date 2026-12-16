@@ -10,11 +10,13 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ width = "100%", height = 20, borderRadius = 8, className }: SkeletonProps) {
-  const opacity = useSharedValue(0.3);
+  // Peaks at neutral-900 over black: the tone every other placeholder surface
+  // in the app already uses, so bones never read brighter than real cards
+  const opacity = useSharedValue(0.2);
 
   useEffect(() => {
     opacity.value = withRepeat(
-      withTiming(0.7, { duration: 800, easing: Easing.inOut(Easing.ease) }),
+      withTiming(0.6, { duration: 800, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );

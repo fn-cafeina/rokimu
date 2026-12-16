@@ -30,9 +30,10 @@ export function DetailSkeleton({ topBar }: { topBar?: ReactNode }) {
         <Skeleton width="100%" height={56} borderRadius={12} />
       </View>
 
-      <View className="mt-6 px-5 gap-2">
+      <View className="mt-6 px-5 gap-3">
         <Skeleton width={60} height={14} borderRadius={4} />
-        <View className="gap-1.5">
+        {/* Real synopsis is text-sm on leading-6: 14px bone + 10px gap = 24px line */}
+        <View className="gap-2.5">
           <Skeleton width="100%" height={14} borderRadius={4} />
           <Skeleton width="92%" height={14} borderRadius={4} />
           <Skeleton width="65%" height={14} borderRadius={4} />
@@ -58,7 +59,7 @@ export function DetailSkeleton({ topBar }: { topBar?: ReactNode }) {
 
       <View className="flex-row gap-3 px-5 mt-3 mb-2">
         {Array.from({ length: 2 }).map((_, i) => (
-          <Skeleton key={`tab-${i}`} width={80} height={32} borderRadius={8} />
+          <Skeleton key={`tab-${i}`} width={90} height={32} borderRadius={8} />
         ))}
       </View>
 
@@ -69,8 +70,8 @@ export function DetailSkeleton({ topBar }: { topBar?: ReactNode }) {
             className="rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden"
           >
             <View className="flex-row items-center justify-between p-4">
-              <Skeleton width={100} height={15} borderRadius={4} />
-              <Skeleton width={16} height={16} borderRadius={4} />
+              <Skeleton width={100} height={16} borderRadius={4} />
+              <Skeleton width={24} height={24} borderRadius={6} />
             </View>
           </View>
         ))}
