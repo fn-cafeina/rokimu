@@ -13,7 +13,7 @@ import { deriveView } from "@/utils/resource";
 import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function SearchScreenContent() {
@@ -106,14 +106,10 @@ function SearchScreenContent() {
 
       <View className="flex-1 bg-black px-5">
         {gridLoading && (
-          // Ends above the floating bar: no bone shows beside or under it
-          <ScrollView
-            className="flex-1 overflow-hidden"
-            style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}
-            showsVerticalScrollIndicator={false}
-          >
+          // Same box as the FlatList, minus the tab bar strip: whole rows only
+          <View className="flex-1" style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}>
             <GridSkeleton />
-          </ScrollView>
+          </View>
         )}
         {!gridLoading && gridFailed && (
           hasQuery ? (
