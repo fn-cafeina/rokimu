@@ -67,11 +67,13 @@ export function DetailSkeleton({ topBar }: { topBar?: ReactNode }) {
         {Array.from({ length: 6 }).map((_, i) => (
           <View
             key={`ep-${i}`}
-            className="rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden"
+            className="rounded-xl bg-neutral-900/60 border border-neutral-800/60 overflow-hidden"
           >
+            {/* Bones sit on a filled row, so they need a darker tone than the
+                ones over black to stay under the card surface */}
             <View className="flex-row items-center justify-between p-4">
-              <Skeleton width={100} height={16} borderRadius={4} />
-              <Skeleton width={24} height={24} borderRadius={6} />
+              <Skeleton width={100} height={16} borderRadius={4} color="bg-neutral-800/50" />
+              <Skeleton width={24} height={24} borderRadius={6} color="bg-neutral-800/50" />
             </View>
           </View>
         ))}

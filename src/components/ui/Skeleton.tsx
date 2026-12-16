@@ -7,9 +7,11 @@ interface SkeletonProps {
   height?: DimensionValue;
   borderRadius?: number;
   className?: string;
+  /** Tailwind bg class; darker tones for bones sitting on filled cards. */
+  color?: string;
 }
 
-export function Skeleton({ width = "100%", height = 20, borderRadius = 8, className }: SkeletonProps) {
+export function Skeleton({ width = "100%", height = 20, borderRadius = 8, className, color = "bg-neutral-800" }: SkeletonProps) {
   // Peaks at neutral-900 over black: the tone every other placeholder surface
   // in the app already uses, so bones never read brighter than real cards
   const opacity = useSharedValue(0.2);
@@ -28,7 +30,7 @@ export function Skeleton({ width = "100%", height = 20, borderRadius = 8, classN
 
   return (
     <Animated.View
-      className={`bg-neutral-800 ${className ?? ""}`}
+      className={`${color} ${className ?? ""}`}
       style={[{ width, height, borderRadius } as ViewStyle, animatedStyle]}
     />
   );
