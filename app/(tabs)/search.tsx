@@ -106,9 +106,11 @@ function SearchScreenContent() {
 
       <View className="flex-1 bg-black px-5">
         {gridLoading && (
+          // Ends above the floating bar: no bone shows beside or under it
           <ScrollView
+            className="flex-1 overflow-hidden"
+            style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom }}
           >
             <GridSkeleton />
           </ScrollView>
