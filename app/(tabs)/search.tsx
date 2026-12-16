@@ -13,7 +13,7 @@ import { deriveView } from "@/utils/resource";
 import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
 import { Feather } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function SearchScreenContent() {
@@ -105,7 +105,14 @@ function SearchScreenContent() {
       </View>
 
       <View className="flex-1 bg-black px-5">
-        {gridLoading && <GridSkeleton />}
+        {gridLoading && (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom }}
+          >
+            <GridSkeleton />
+          </ScrollView>
+        )}
         {!gridLoading && gridFailed && (
           hasQuery ? (
             <ErrorState title="No se pudo buscar" error={error} onRetry={retrySearch} />
