@@ -1,5 +1,6 @@
 import { TIMEOUTS } from "@/config/cache";
-import { coverUrl, SOURCE_CONFIG, USER_AGENT } from "@/config/source";
+import { coverUrl, SOURCE_CONFIG } from "@/config/source";
+import { currentUserAgent } from "@/services/userAgent";
 import { logger } from "@/utils/logger";
 import { SourceError } from "@/utils/errors";
 import { backoffDelay } from "@/utils/retry";
@@ -30,7 +31,7 @@ function dataPath(path: string): string {
 
 async function fetchJson(path: string, options: RequestInit = {}): Promise<JsonResponse> {
   const url = path.startsWith("http") ? path : `${SOURCE_CONFIG.baseUrl}${dataPath(path)}`;
-  const headers = { Accept: "application/json", "User-Agent": USER_AGENT, ...options.headers };
+  const headers = { Accept: "application/json", "User-Agent": currentUserAgent(), ...options.headers };
 
   for (let attempt = 0; attempt < TIMEOUTS.MAX_ATTEMPTS; attempt++) {
     if (options.signal?.aborted) {

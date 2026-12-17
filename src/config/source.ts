@@ -16,15 +16,13 @@ export function coverUrl(mediaId: string | number): string {
 export const SOURCE_REFERER = `${SOURCE_CONFIG.baseUrl}/`;
 
 // Segment requests to the default server's CDN are rejected by its WAF unless
-// they carry the fetch-metadata headers a browser would send.
-export const ZILLA_SEGMENT_HEADERS: Record<string, string> = {
+// they carry the fetch-metadata headers a browser would send. The user agent
+// travels separately: it is the device's own, captured at boot.
+export const ZILLA_FETCH_METADATA: Record<string, string> = {
   "Sec-Fetch-Dest": "empty",
   "Sec-Fetch-Mode": "cors",
   "Sec-Fetch-Site": "same-origin",
 };
-
-export const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 // The episode payload groups servers under a language key ("variants").
 export const LANGUAGE_MAP: Record<string, string> = {

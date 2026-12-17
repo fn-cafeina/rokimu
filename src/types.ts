@@ -61,6 +61,8 @@ export interface HistoryItem {
 export interface StreamUrlResult {
   url: string;
   headers?: Record<string, string>;
+  /** HLS playlists without a .m3u8 extension need the type spelled out */
+  contentType?: "hls";
 }
 
 export interface CacheEntry<T> {
