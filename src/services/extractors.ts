@@ -2,7 +2,7 @@ import { gcm } from "@noble/ciphers/aes.js";
 import { bytesToUtf8 } from "@noble/ciphers/utils.js";
 import { SourceError, isCancelled } from "@/utils/errors";
 import { withTimeout } from "@/utils/withTimeout";
-import { SOURCE_CONFIG } from "@/config/source";
+import { USER_AGENT, ZILLA_SEGMENT_HEADERS } from "@/config/source";
 
 interface PlaybackData {
   algorithm: string;
@@ -21,12 +21,7 @@ interface DecryptedData {
   sources: VideoSource[];
 }
 
-interface HlsStream {
-  quality: string;
-  url: string;
-}
-
-interface ByseResult {
+interface StreamResult {
   url: string;
   headers: Record<string, string>;
 }
@@ -77,99 +72,113 @@ export function decrypt(data: PlaybackData): string {
   return bytesToUtf8(decrypted);
 }
 
-function parseMaster(body: string, baseUrl: string): HlsStream[] {
-  const result: HlsStream[] = [];
-  let info: { height: number; bw: number } | null = null;
-  for (const line of body.split("\n")) {
-    const t = line.trim();
-    if (t.startsWith("#EXT-X-STREAM-INF:")) {
-      const h = t.match(/RESOLUTION=(\d+)x(\d+)/);
-      const b = t.match(/BANDWIDTH=(\d+)/);
-      info = { height: h ? parseInt(h[2]!) : 0, bw: b ? parseInt(b[1]!) : 0 };
-    } else if (t && !t.startsWith("#") && info) {
-      const url = t.startsWith("http") ? t : new URL(t, baseUrl).href;
-      result.push({ quality: info.height ? `${info.height}p` : `bw-${info.bw}`, url });
-      info = null;
-    }
-  }
-  return result;
+// --- the Byse proof-of-work hash ---
+
+const TABLE_SIZE = 512;
+const TABLE_MASK = TABLE_SIZE - 1;
+const TABLE_ROUNDS = 2;
+const ROT_MULT = 2654435761;
+const MULT_KEY = 2246822519;
+
+const rotl = (value: number, bits: number): number => ((value << bits) | (value >>> (32 - bits))) >>> 0;
+
+/**
+ * ChaCha-like quarter round: the mixing core of the custom hash the Byse
+ * captcha makes the player solve.
+ */
+function mix(state: Uint32Array): void {
+  state[0] = state[0] + state[1] >>> 0;
+  state[3] = rotl(state[3] ^ state[0], 16);
+  state[2] = state[2] + state[3] >>> 0;
+  state[1] = rotl(state[1] ^ state[2], 12);
+  state[0] = state[0] + state[1] >>> 0;
+  state[3] = rotl(state[3] ^ state[0], 8);
+  state[2] = state[2] + state[3] >>> 0;
+  state[1] = rotl(state[1] ^ state[2], 7);
 }
 
-function bestStream(streams: HlsStream[]): HlsStream | null {
-  if (streams.length === 0) return null;
-  return streams.reduce((best, s) => {
-    const bestH = parseInt(best.quality, 10) || 0;
-    const curH = parseInt(s.quality, 10) || 0;
-    return curH > bestH ? s : best;
-  });
+/** 256-bit custom hash over raw bytes; the digest lands as 8 big-endian words */
+export function byseHash(input: string): Uint32Array {
+  const state = new Uint32Array([1779033703, 3144134277, 1013904242, 2773480762]);
+  for (let i = 0; i < input.length; i++) {
+    state[0] = state[0] + (input.charCodeAt(i) & 255) >>> 0;
+    state[0] = rotl(state[0], 7);
+    mix(state);
+  }
+  for (let i = 0; i < 8; i++) mix(state);
+
+  const table = new Uint32Array(TABLE_SIZE);
+  for (let i = 0; i < TABLE_SIZE; i++) {
+    mix(state);
+    table[i] = (state[0] ^ state[2]) >>> 0;
+  }
+  for (let round = 0; round < TABLE_ROUNDS; round++) {
+    for (let s = 0; s < TABLE_SIZE; s++) {
+      const j = table[s] & TABLE_MASK;
+      let c = table[s] + table[j] >>> 0;
+      c = rotl(c, 13);
+      c = (c ^ Math.imul(table[(s + 1) & TABLE_MASK], ROT_MULT)) >>> 0;
+      table[s] = c;
+      state[0] = (state[0] ^ c) >>> 0;
+      mix(state);
+    }
+  }
+
+  const digest = new Uint32Array(8);
+  const chunk = TABLE_SIZE / 8;
+  for (let i = 0; i < 8; i++) {
+    mix(state);
+    let acc = state[0];
+    const base = i * chunk;
+    for (let c = 0; c < chunk; c++) {
+      const value = table[base + c];
+      acc = acc + value >>> 0;
+      acc = rotl(acc, 5);
+      acc = (acc ^ Math.imul(value, MULT_KEY)) >>> 0;
+    }
+    digest[i] = (acc ^ state[2]) >>> 0;
+  }
+  return digest;
+}
+
+function leadingZeroBits(digest: Uint32Array): number {
+  let bits = 0;
+  for (let i = 0; i < digest.length; i++) {
+    const word = digest[i];
+    if (word === 0) {
+      bits += 32;
+      continue;
+    }
+    return bits + Math.clz32(word);
+  }
+  return bits;
 }
 
 /**
- * Dean Edwards packer: eval(function(p,a,c,k,e,d){...}('payload', radix,
- * count, 'k|k|...'.split('|'), 0, {})). The LuluStream player page hides its
- * jwplayer sources inside one of these.
- *
- * shortcut: the canonical packer shape only, base up to 36, word-boundary
- * replacement; a page packing with the ``e`` decoder (base 62/64) unpacks to
- * empty, which surfaces as a parser error. Upgrade when a Lulu page stops
- * resolving.
+ * The captcha gate: find the counter whose `"<nonce>:<counter>"` digest has
+ * `difficulty` leading zero bits. 16 bits resolves in seconds; the deadline
+ * keeps a wedged CPU from holding a resolution forever.
  */
-export function unpackPacked(page: string): string {
-  const start = page.search(/eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*d\s*\)/);
-  if (start < 0) return "";
-  const argsMatch = /\}\s*\(/.exec(page.slice(start));
-  if (argsMatch == null) return "";
-  const argsStart = start + argsMatch.index;
-  let i = argsStart + 2;
-  const args: (string | number)[] = [];
-  while (i < page.length && args.length < 4) {
-    const ch = page[i];
-    if (ch === " " || ch === ",") {
-      i++;
-      continue;
+export async function powSolve(nonce: string, difficulty: number, deadlineMs = 20_000): Promise<string | null> {
+  if (difficulty <= 0) return "0";
+  const prefix = `${nonce}:`;
+  const startedAt = Date.now();
+  let counter = 0;
+  for (;;) {
+    for (let i = 0; i < 1024; i++) {
+      if (leadingZeroBits(byseHash(prefix + counter)) >= difficulty) return String(counter);
+      counter++;
     }
-    if (ch === "'" || ch === '"') {
-      const q = ch;
-      let value = "";
-      i++;
-      while (i < page.length) {
-        const c = page[i];
-        if (c === "\\") {
-          value += page[i + 1] ?? "";
-          i += 2;
-          continue;
-        }
-        if (c === q) {
-          i++;
-          break;
-        }
-        value += c;
-        i++;
-      }
-      args.push(value);
-      continue;
-    }
-    let digits = "";
-    while (i < page.length && /[0-9]/.test(page[i]!)) {
-      digits += page[i];
-      i++;
-    }
-    if (digits !== "") args.push(parseInt(digits, 10));
-    else i++;
+    if (Date.now() - startedAt > deadlineMs) return null;
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
-  const [code, radix, count, wordList] = args as [string, number, number, string];
-  if (typeof code !== "string" || typeof wordList !== "string") return "";
-  // Past base 36 the digit alphabet carries RegExp metacharacters, so the
-  // replacement below would rewrite the wrong text instead of failing
-  if (typeof radix !== "number" || radix < 2 || radix > 36) return "";
-  const words = wordList.split("|");
-  const last = Math.min(typeof count === "number" ? count : words.length, words.length);
-  let packed = code;
-  for (let n = last - 1; n >= 0; n--) {
-    const word = words[n];
-    if (word) packed = packed.replace(new RegExp(`\\b${n.toString(radix)}\\b`, "g"), word);
-  }
-  return packed;
+}
+
+// --- hosts ---
+
+interface EmbedOptions {
+  signal?: AbortSignal;
+  userAgent?: string;
 }
 
 /**
@@ -184,111 +193,172 @@ async function embedFetch(
   init: RequestInit,
   signal: AbortSignal | undefined,
   label: string,
-): Promise<string> {
+  okStatuses = (status: number) => status >= 200 && status < 300,
+): Promise<{ status: number; text: string }> {
   return withTimeout(
     signal,
     EMBED_TIMEOUT_MS,
     async (requestSignal) => {
       const response = await fetch(url, { ...init, signal: requestSignal });
-      if (!response.ok) throw new SourceError(`${label} HTTP ${response.status}`, "VIDEO_ERROR");
-      return response.text();
+      const text = await response.text();
+      if (!okStatuses(response.status)) throw new SourceError(`${label} HTTP ${response.status}`, "VIDEO_ERROR");
+      return { status: response.status, text };
     },
     `${label} no respondió`,
   );
 }
 
-/**
- * LuluStream (Epsilon): the iframe page is a jwplayer embed whose sources
- * live inside a packed script; the source URL is a plain master playlist on
- * their CDN that answers 302 without the player's UA and Referer.
- */
-async function extractLuluStream(
-  iframeUrl: string,
-  options?: { signal?: AbortSignal; userAgent?: string },
-): Promise<ByseResult | null> {
-  const ua = options?.userAgent ?? "";
-  // Their CDN only answers the embed's own origin as the referer, so it comes
-  // from the URL instead of a domain that changes.
-  const headers = { "User-Agent": ua, Accept: "*/*", Referer: `${new URL(iframeUrl).origin}/` };
-  const page = await embedFetch(
-    iframeUrl,
-    { headers: { "User-Agent": ua, Referer: `${SOURCE_CONFIG.baseUrl}/` } },
-    options?.signal,
-    "Lulu",
-  );
-
-  const source = unpackPacked(page).match(/sources:\s*\[\s*\{\s*file:\s*"([^"]+)"/)?.[1];
-  if (source == null) throw new SourceError("No source in Lulu player", "PARSER_ERROR");
-
-  const master = await embedFetch(source, { headers }, options?.signal, "Lulu");
-
-  // A direct media playlist (no variant tags) is playable as-is; discarding it
-  // left resolveStreamUrl handing the player the embed page instead
-  const streams = parseMaster(master, source);
-  if (streams.length === 0) {
-    if (!master.trimStart().startsWith("#EXTM3U")) return null;
-    return { url: source, headers };
+function readJson(text: string, label: string): Record<string, unknown> {
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new SourceError(`${label}: respuesta ilegible`, "PARSER_ERROR");
   }
-  const best = bestStream(streams);
-  if (best == null) return null;
-  return { url: best.url, headers };
+}
+
+/**
+ * Zilla (the site's default "HLS" server): the play page never needs fetching,
+ * the playlist path is the play URL's hash, and the segments only ask for the
+ * fetch-metadata headers a browser would send. The playlist itself is plain
+ * VOD fMP4 with no encryption keys.
+ */
+export function extractZilla(iframeUrl: string): StreamResult {
+  const segments = new URL(iframeUrl).pathname.split("/").filter(Boolean);
+  // A play URL is always /play/<hash>: anything else cannot map to a playlist
+  if (segments.length < 2) throw new SourceError("URL de Zilla ilegible", "PARSER_ERROR");
+  const hash = segments[segments.length - 1] ?? "";
+  return { url: `https://player.zilla-networks.com/m3u8/${hash}`, headers: { ...ZILLA_SEGMENT_HEADERS } };
+}
+
+// The attestation body accepts placeholder values: the gate is the proof of
+// work, not the fingerprint itself.
+const FINGERPRINT = { token: "x", viewer_id: "y", device_id: "z", confidence: 0.9 };
+
+const JSON_HEADERS = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": USER_AGENT };
+
+/**
+ * Byse embed: a proof-of-work captcha buys a 30-minute token, the playback
+ * call answers an encrypted configuration (the same AES-GCM shape the old
+ * bridge spoke), and the decrypted sources are plain HLS master playlists.
+ * Watch mode only: the embed mode enforces a domain allowlist we do not hold.
+ */
+async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<StreamResult> {
+  const u = new URL(iframeUrl);
+  const code = u.pathname.split("/").filter(Boolean).pop();
+  if (code == null || code === "") throw new SourceError("URL de Byse ilegible", "PARSER_ERROR");
+  const api = (operation: string) => `${u.origin}/api/videos/${encodeURIComponent(code)}/${operation}`;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const captchaRes = await embedFetch(
+      api("captcha"),
+      { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({}) },
+      options?.signal,
+      "Byse captcha",
+    );
+    const captcha = readJson(captchaRes.text, "Byse captcha");
+    const nonce = typeof captcha["pow_nonce"] === "string" ? captcha["pow_nonce"] : "";
+    const difficulty = typeof captcha["pow_difficulty"] === "number" ? captcha["pow_difficulty"] : 0;
+    const powToken = typeof captcha["pow_token"] === "string" ? captcha["pow_token"] : "";
+    if (nonce === "" || powToken === "") throw new SourceError("Byse captcha incompleto", "PARSER_ERROR");
+
+    const solution = await powSolve(nonce, difficulty);
+    if (solution == null) throw new SourceError("Byse captcha sin solución a tiempo", "TIMEOUT");
+
+    const verifyRes = await embedFetch(
+      api("captcha/verify"),
+      { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ pow_token: powToken, solution, fingerprint: FINGERPRINT }) },
+      options?.signal,
+      "Byse verify",
+    );
+    const verified = readJson(verifyRes.text, "Byse verify");
+    const captchaToken = typeof verified["token"] === "string" ? verified["token"] : "";
+    if (verified["status"] !== "ok" || captchaToken === "") {
+      throw new SourceError("Byse rechazó el captcha", "VIDEO_ERROR");
+    }
+
+    const playbackRes = await embedFetch(
+      api("playback"),
+      {
+        method: "POST",
+        headers: { ...JSON_HEADERS, "X-Captcha-Token": captchaToken },
+        body: JSON.stringify({ fingerprint: FINGERPRINT }),
+      },
+      options?.signal,
+      "Byse playback",
+      (status) => status === 200 || status === 428,
+    );
+    if (playbackRes.status === 428) continue; // token spent: buy another one
+
+    const config = readJson(playbackRes.text, "Byse playback");
+    const raw = config["playback"];
+    if (raw == null || typeof raw !== "object") throw new SourceError("No playback data from Byse API", "PARSER_ERROR");
+
+    let decrypted: DecryptedData;
+    try {
+      decrypted = JSON.parse(decrypt(raw as PlaybackData)) as DecryptedData;
+    } catch (e: unknown) {
+      if (e instanceof SourceError || isCancelled(e)) throw e;
+      throw new SourceError("Byse payload unreadable", "PARSER_ERROR");
+    }
+    if (decrypted.sources.length === 0) throw new SourceError("No sources in decrypted Byse data", "PARSER_ERROR");
+
+    const ua = options?.userAgent ?? USER_AGENT;
+    const allStreams: { quality: string; url: string }[] = [];
+    for (const src of decrypted.sources) {
+      const su = src.url ?? src.file;
+      if (su == null || su.length === 0) continue;
+      const master = await embedFetch(
+        su,
+        { headers: { "User-Agent": ua, Accept: "*/*" } },
+        options?.signal,
+        "Master playlist",
+      );
+      allStreams.push(...parseMaster(master.text, su));
+    }
+
+    const best = bestStream(allStreams);
+    if (!best) throw new SourceError("No master variant in Byse sources", "PARSER_ERROR");
+
+    return { url: best.url, headers: { "User-Agent": ua, Accept: "*/*" } };
+  }
+
+  throw new SourceError("Byse playback rechazado tras el captcha", "VIDEO_ERROR");
+}
+
+// --- playlist helpers ---
+
+function parseMaster(body: string, baseUrl: string): { quality: string; url: string }[] {
+  const result: { quality: string; url: string }[] = [];
+  let info: { height: number; bw: number } | null = null;
+  for (const line of body.split("\n")) {
+    const t = line.trim();
+    if (t.startsWith("#EXT-X-STREAM-INF:")) {
+      const h = t.match(/RESOLUTION=(\d+)x(\d+)/);
+      const b = t.match(/BANDWIDTH=(\d+)/);
+      info = { height: h ? parseInt(h[2]!, 10) : 0, bw: b ? parseInt(b[1]!, 10) : 0 };
+    } else if (t !== "" && !t.startsWith("#") && info) {
+      const url = t.startsWith("http") ? t : new URL(t, baseUrl).href;
+      result.push({ quality: info.height !== 0 ? `${info.height}p` : `bw-${info.bw}`, url });
+      info = null;
+    }
+  }
+  return result;
+}
+
+function bestStream(streams: { quality: string; url: string }[]): { quality: string; url: string } | null {
+  if (streams.length === 0) return null;
+  return streams.reduce((best, s) => {
+    const bestH = parseInt(best.quality, 10) || 0;
+    const curH = parseInt(s.quality, 10) || 0;
+    return curH > bestH ? s : best;
+  });
 }
 
 export async function extractBest(
   iframeUrl: string,
-  options?: { signal?: AbortSignal; userAgent?: string },
-): Promise<ByseResult | null> {
-  const u = new URL(iframeUrl);
-  const host = u.hostname;
-  const id = u.pathname.split("/").filter(Boolean).pop();
-  if (id == null) return null;
-
-  // Epsilon rides a LuluStream embed; only Delta speaks the Byse API
-  if (host.includes("lplaygo")) {
-    return extractLuluStream(iframeUrl, options);
-  }
-
-  const fetchHeaders: Record<string, string> = {
-    "User-Agent": options?.userAgent ?? "",
-    Accept: "application/json",
-  };
-
-  const apiUrl = `https://${host}/api/videos/${id}`;
-  const raw = await embedFetch(apiUrl, { headers: fetchHeaders }, options?.signal, "Byse API");
-
-  let decrypted: DecryptedData;
-  try {
-    const videoData = JSON.parse(raw) as { playback?: PlaybackData };
-    if (videoData.playback == null) throw new SourceError("No playback data from Byse API", "PARSER_ERROR");
-    decrypted = JSON.parse(decrypt(videoData.playback)) as DecryptedData;
-  } catch (e: unknown) {
-    if (e instanceof SourceError || isCancelled(e)) throw e;
-    throw new SourceError("Byse payload unreadable", "PARSER_ERROR");
-  }
-  if (decrypted.sources.length === 0) throw new SourceError("No sources in decrypted Byse data", "PARSER_ERROR");
-
-  const ua = options?.userAgent ?? "";
-
-  const allStreams: HlsStream[] = [];
-  for (const src of decrypted.sources) {
-    const su = src.url ?? src.file;
-    if (su == null || su.length === 0) continue;
-
-    const hlsBody = await embedFetch(
-      su,
-      { headers: { "User-Agent": ua, Referer: `https://${host}/`, Accept: "*/*" } },
-      options?.signal,
-      "Master playlist",
-    );
-
-    allStreams.push(...parseMaster(hlsBody, su));
-  }
-
-  const best = bestStream(allStreams);
-  if (!best) return null;
-
-  return {
-    url: best.url,
-    headers: { "User-Agent": ua, Accept: "*/*", Referer: `https://${host}/` },
-  };
+  options?: EmbedOptions,
+): Promise<StreamResult | null> {
+  const host = new URL(iframeUrl).hostname;
+  if (host.endsWith("zilla-networks.com")) return extractZilla(iframeUrl);
+  return extractByse(iframeUrl, options);
 }

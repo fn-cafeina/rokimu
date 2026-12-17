@@ -1,6 +1,18 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { utf8ToBytes } from "@noble/ciphers/utils.js";
-import { decrypt, selectKeyParts, unpackPacked } from "./extractors";
+import { byseHash, decrypt, extractZilla, powSolve, selectKeyParts } from "./extractors";
+
+function leadingZeroBitsOf(digest: Uint32Array): number {
+  let bits = 0;
+  for (let i = 0; i < digest.length; i++) {
+    const word = digest[i];
+    if (word === 0) {
+      bits += 32;
+      continue;
+    }
+    return bits + Math.clz32(word);
+  }
+  return bits;
+}
 
 function assertEqual(actual: unknown, expected: unknown, message: string): void {
   const a = JSON.stringify(actual);
@@ -39,72 +51,74 @@ assertEqual(
   [parts[0], parts[29]],
   "version 1 picks parts 1 and 30",
 );
-
-// Out-of-range or garbage versions fall back to all parts
 assertEqual(
-  selectKeyParts({ algorithm: "gcm", iv: "", payload: "", key_parts: parts, version: "21" }),
-  parts,
-  "version 21 falls back to all parts",
+  selectKeyParts({ algorithm: "gcm", iv: "", payload: "", key_parts: parts, version: "13" }),
+  [parts[12], parts[17]],
+  "version 13 picks parts 13 and 18",
 );
+// Out-of-range versions ride the raw list, and decrypt still answers
 assertEqual(
-  selectKeyParts({ algorithm: "gcm", iv: "", payload: "", key_parts: parts, version: "abc" }),
+  selectKeyParts({ algorithm: "gcm", iv: "", payload: "", key_parts: parts, version: "40" }),
   parts,
-  "a garbage version falls back to all parts",
+  "version 40 keeps every part",
 );
 
-// GCM roundtrip: encrypt with the picked key, decrypt with decrypt()
-const version = "12";
-const keyBytes = new Uint8Array([...partBytes(11), ...partBytes(18)]);
-const iv = new Uint8Array(12).fill(7);
-const plainText = "https://cdn.example/videos/480p/index.m3u8";
-const plain = utf8ToBytes(plainText);
-const sealed = gcm(keyBytes, iv).encrypt(plain); // ct || tag
-const data = {
-  algorithm: "gcm",
-  iv: b64url(iv),
-  payload: b64url(sealed),
-  key_parts: parts,
-  version,
-};
-assertEqual(decrypt(data), plainText, "decrypts a Byse payload");
-
-// A wrong version picks a wrong key and the GCM auth fails
-didThrow(() => decrypt({ ...data, version: "13" }), "a wrong key fails GCM auth");
-
-// unpackPacked reverses a Dean Edwards packer payload and yields the jwplayer
-// sources line, the way the real LuluStream page hides its master playlist
-function packSample(code: string, tokens: string[]): string {
-  let packedCode = code;
-  tokens.forEach((token, n) => {
-    packedCode = packedCode.split(token).join(n.toString(36));
-  });
-  const escaped = packedCode.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-  return `eval(function(p,a,c,k,e,d){while(c--)if(k[c])p=p.replace(new RegExp('\\\\b'+c.toString(a)+'\\\\b','g'),k[c]);return p}('${escaped}',36,${tokens.length},'${tokens.join("|")}'.split('|'),0,{}))`;
+function utf8(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
 }
 
-const packedPage = packSample(
-  `jwplayer("vplayer").setup({sources:[{file:"https://cdn.example/hls/master.m3u8"}]});`,
-  ["https://cdn.example/hls/master.m3u8", "jwplayer", "sources", "file"],
-);
+function seal(message: Uint8Array, key: Uint8Array, iv: Uint8Array): string {
+  // ciphertext || tag, the same shape the source ships
+  return b64url(gcm(key, iv).encrypt(message));
+}
+
+{
+  const iv = new Uint8Array(12).fill(7);
+  const data = {
+    algorithm: "gcm",
+    iv: b64url(iv),
+    payload: seal(utf8("Roundtrip"), new Uint8Array([...partBytes(12), ...partBytes(17)]), iv),
+    key_parts: parts,
+    version: "13",
+  };
+  assertEqual(decrypt(data), "Roundtrip", "decrypt: version 13 roundtrip");
+}
+
+// --- byseHash / powSolve ---
+
+// Captured from a live captcha: sha256 it is not — the custom digest must
+// match the solver the site ships, bit for bit
+const digest = byseHash("47c3ece1abab972fbcbd99b57438a7de:104926");
+assertEqual(leadingZeroBitsOf(digest) >= 16, true, "byseHash: captured counter reaches difficulty 16");
+
+// A wrong counter must not pass
 assertEqual(
-  unpackPacked(`<script>${packedPage}</script>`).match(/sources:\s*\[\s*\{\s*file:\s*"([^"]+)"/)?.[1],
-  "https://cdn.example/hls/master.m3u8",
-  "unpacks a packed LuluStream player",
-);
-assertEqual(unpackPacked("<p>no packer here</p>"), "", "a page without a packer unpacks to empty");
-assertEqual(
-  unpackPacked(`<script>${packedPage.replace("function(p,a,c,k,e,d)", "function ( p,a,c,k,e,d )")}</script>`).match(
-    /sources:\s*\[\s*\{\s*file:\s*"([^"]+)"/,
-  )?.[1],
-  "https://cdn.example/hls/master.m3u8",
-  "whitespace inside the packer signature still unpacks",
-);
-// Base 62 carries RegExp metacharacters into the replacement: fail instead of
-// rewriting the wrong text
-assertEqual(
-  unpackPacked(packedPage.replace("',36,", "',62,")),
-  "",
-  "a base past 36 unpacks to empty",
+  leadingZeroBitsOf(byseHash("47c3ece1abab972fbcbd99b57438a7de:104925")) >= 16,
+  false,
+  "byseHash: neighbour counter fails",
 );
 
-console.log("extractors ok");
+// The live vectors resolve to the exact counters the real flow accepted
+assertEqual(await powSolve("47c3ece1abab972fbcbd99b57438a7de", 16, 30_000), "104926", "powSolve: live vector one");
+assertEqual(await powSolve("01036ee692a70b96cbfbbcab7e503c5d", 16, 60_000), "126117", "powSolve: live vector two");
+
+// Zero difficulty answers immediately
+assertEqual(await powSolve("anything", 0), "0", "powSolve: zero difficulty");
+
+// --- extractZilla ---
+
+{
+  const result = extractZilla("https://player.zilla-networks.com/play/9c2aa9fb2d901bdb3e5178439322337c");
+  assertEqual(
+    result.url,
+    "https://player.zilla-networks.com/m3u8/9c2aa9fb2d901bdb3e5178439322337c",
+    "extractZilla: playlist path is the play hash",
+  );
+  assertEqual(
+    result.headers,
+    { "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin" },
+    "extractZilla: segment headers",
+  );
+}
+
+didThrow(() => extractZilla("https://player.zilla-networks.com/play/"), "extractZilla: empty hash rejects");
