@@ -19,22 +19,18 @@ interface WithAuthRetryOptions {
   maxRetries?: number;
   /** Tag for logs; errors propagate to the caller regardless */
   tag: string;
-  /** Optional hook kept for callers that need to react before the retry */
-  refresh?: () => Promise<void>;
 }
 
 /**
- * Single ladder for every store. On AUTH_ERROR refreshes the session and
- * retries with backoff; a failed refresh never stops the ladder — the fresh
- * challenge may still land, so the next attempt decides. Non-auth errors
- * propagate immediately. Abort checks stay with the caller.
+ * Single ladder for every store. A refusal (AUTH_ERROR) is retried after a
+ * backoff while attempts remain; any other error propagates immediately.
+ * Abort checks stay with the caller.
  */
 export async function withAuthRetry<T>(
   operation: (attempt: number) => Promise<T>,
   options: WithAuthRetryOptions,
 ): Promise<T> {
   const { signal, isAborted, maxRetries = 1, tag } = options;
-  const refresh = options.refresh ?? (async () => {});
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -57,11 +53,6 @@ export async function withAuthRetry<T>(
         throw error;
       }
       logger.info(tag, `Origin refused, retrying (${attempt + 1}/${maxRetries})...`);
-      try {
-        await refresh();
-      } catch (refreshError) {
-        logger.warn(tag, "Pre-retry hook threw, next attempt decides", refreshError);
-      }
       await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
     }
   }
