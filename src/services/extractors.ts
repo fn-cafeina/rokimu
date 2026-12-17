@@ -366,7 +366,7 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
     }
     if (decrypted.sources.length === 0) throw new SourceError("No sources in decrypted Byse data", "PARSER_ERROR");
 
-    const allStreams: { quality: string; url: string }[] = [];
+    const allStreams: MasterVariant[] = [];
     for (const src of decrypted.sources) {
       const su = src.url ?? src.file;
       if (su == null || su.length === 0) continue;
@@ -390,8 +390,15 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
 
 // --- playlist helpers ---
 
-function parseMaster(body: string, baseUrl: string): { quality: string; url: string }[] {
-  const result: { quality: string; url: string }[] = [];
+interface MasterVariant {
+  quality: string;
+  height: number;
+  bandwidth: number;
+  url: string;
+}
+
+export function parseMaster(body: string, baseUrl: string): MasterVariant[] {
+  const result: MasterVariant[] = [];
   let info: { height: number; bw: number } | null = null;
   for (const line of body.split("\n")) {
     const t = line.trim();
@@ -401,19 +408,24 @@ function parseMaster(body: string, baseUrl: string): { quality: string; url: str
       info = { height: h ? parseInt(h[2]!, 10) : 0, bw: b ? parseInt(b[1]!, 10) : 0 };
     } else if (t !== "" && !t.startsWith("#") && info) {
       const url = t.startsWith("http") ? t : new URL(t, baseUrl).href;
-      result.push({ quality: info.height !== 0 ? `${info.height}p` : `bw-${info.bw}`, url });
+      result.push({
+        quality: info.height !== 0 ? `${info.height}p` : `bw-${info.bw}`,
+        height: info.height,
+        bandwidth: info.bw,
+        url,
+      });
       info = null;
     }
   }
   return result;
 }
 
-function bestStream(streams: { quality: string; url: string }[]): { quality: string; url: string } | null {
+/** Highest resolution wins; with no RESOLUTION in the master, highest bandwidth does. */
+export function bestStream(streams: MasterVariant[]): MasterVariant | null {
   if (streams.length === 0) return null;
   return streams.reduce((best, s) => {
-    const bestH = parseInt(best.quality, 10) || 0;
-    const curH = parseInt(s.quality, 10) || 0;
-    return curH > bestH ? s : best;
+    if (s.height !== best.height) return s.height > best.height ? s : best;
+    return s.bandwidth > best.bandwidth ? s : best;
   });
 }
 

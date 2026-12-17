@@ -1,5 +1,5 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { byseHash, decrypt, extractZilla, powSolve, selectKeyParts } from "./extractors";
+import { bestStream, byseHash, decrypt, extractZilla, parseMaster, powSolve, selectKeyParts } from "./extractors";
 import { currentUserAgent } from "@/services/userAgent";
 
 function leadingZeroBitsOf(digest: Uint32Array): number {
@@ -143,3 +143,21 @@ assertEqual(await powSolve("anything", 0), "0", "powSolve: zero difficulty");
 }
 
 didThrow(() => extractZilla("https://player.zilla-networks.com/play/"), "extractZilla: empty hash rejects");
+
+// --- master playlist selection ---
+
+{
+  // No RESOLUTION anywhere: the higher BANDWIDTH must win, not the first line
+  const bwOnly = parseMaster(
+    "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhigh.m3u8\n",
+    "https://cdn.example.com/master.m3u8",
+  );
+  assertEqual(bestStream(bwOnly)?.url, "https://cdn.example.com/high.m3u8", "bestStream: bandwidth only");
+
+  // Resolution beats bandwidth when both are present
+  const mixed = parseMaster(
+    "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=1280x720\n720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1920x1080\n1080.m3u8\n",
+    "https://cdn.example.com/master.m3u8",
+  );
+  assertEqual(bestStream(mixed)?.quality, "1080p", "bestStream: height wins");
+}
