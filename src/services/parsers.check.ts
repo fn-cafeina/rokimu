@@ -1,141 +1,116 @@
-import { HtmlParser, cleanTitle, extractJson, isChallengeHtml, parsePagination } from "./parsers";
-
-function assert(condition: unknown, message: string): asserts condition {
-  if (!condition) {
-    throw new Error(message);
-  }
-}
+import { decodeDevalue, extractDataNode, parseCatalog, parseDetail, parseEpisodeServers } from "./parsers";
 
 function assertEqual(actual: unknown, expected: unknown, message: string): void {
   const a = JSON.stringify(actual);
   const e = JSON.stringify(expected);
-  assert(a === e, `${message}: got ${a}, want ${e}`);
+  if (a !== e) throw new Error(`${message}: got ${a}, want ${e}`);
 }
 
-const parser = new HtmlParser();
+function didThrow(fn: () => unknown, message: string): void {
+  let threw = false;
+  try {
+    fn();
+  } catch {
+    threw = true;
+  }
+  if (!threw) throw new Error(message);
+}
 
-// --- parseCards ---
-const homeHtml = [
-  '<html><body>',
-  '<a class="group block" href="/anime/one-piece"><img src="/p/one.jpg" alt="One Piece" /></a>',
-  '<a class="group block" href="/anime/one-piece"><img src="/p/one-2.jpg" alt="One Piece duplicado" /></a>',
-  '<a class="group block" href="/anime/naruto"><img data-src="/p/naruto.jpg" alt="Naruto" /></a>',
-  '<a class="other" href="/anime/not-a-card"><img src="/p/x.jpg" alt="Ignorado" /></a>',
-  '</body></html>',
-].join("\n");
+// --- decodeDevalue ---
 
-const cards = parser.parseCards(homeHtml);
-assertEqual(cards.length, 2, "parseCards: duplicate slug and non-card link are skipped");
-assertEqual(cards.map((c) => c.url), ["one-piece", "naruto"], "parseCards: urls");
-assertEqual(cards[0]?.title, "One Piece", "parseCards: title");
-
-// --- cleanTitle ---
-assertEqual(cleanTitle("Ver One Piece Sub Español"), "One Piece", "cleanTitle strips Ver prefix and Sub suffix");
-assertEqual(cleanTitle("Naruto"), "Naruto", "cleanTitle leaves plain titles alone");
-
-// --- extractJson (depth-aware bracket matching) ---
+// Ints inside objects and arrays are references into the payload array; only
+// the primitives stored in the array itself are literal values
 assertEqual(
-  extractJson('x "players": [{"id": "a", "tags": ["1", [2]]}] y', '"players":', "[", "]"),
-  '[{"id": "a", "tags": ["1", [2]]}]',
-  "extractJson balances nested brackets",
-);
-assertEqual(extractJson("no key here", '"players":', "[", "]"), "", "extractJson returns empty for a missing key");
-
-// A bracket inside a string is text: counting it either ends the scan early or
-// never ends it, and both turn a valid payload into an empty list
-assertEqual(
-  extractJson('x "episodes": [{"title": "[A"}, {"id": 2}] y', '"episodes":', "[", "]"),
-  '[{"title": "[A"}, {"id": 2}]',
-  "extractJson ignores an unbalanced bracket inside a string",
-);
-assertEqual(
-  extractJson('x "episodes": [{"title": "A]"}, {"id": 2}] y', '"episodes":', "[", "]"),
-  '[{"title": "A]"}, {"id": 2}]',
-  "extractJson ignores an unbalanced closing bracket inside a string",
-);
-assertEqual(
-  extractJson('x "episodes": [{"title": "a\\"b"}] y', '"episodes":', "[", "]"),
-  '[{"title": "a\\"b"}]',
-  "extractJson keeps an escaped quote inside the string",
+  decodeDevalue([{ a: 1, list: 3 }, "root", { id: 4 }, [2], 7]),
+  { a: "root", list: [{ id: 7 }] },
+  "decodeDevalue: refs resolve recursively",
 );
 
-// --- parseEpisodes: raw JSON in the page ---
-const rawEpHtml =
-  '<html><body>"episodes":[{"id":1,"number":"1"},{"id":2,"number":"2"},{"number":"3"}]</body></html>';
-const rawEps = parser.parseEpisodes(rawEpHtml, "one-piece");
-assertEqual(rawEps.length, 2, "parseEpisodes raw: entries without an id are dropped");
-assertEqual(rawEps[0]?.url, "/ver/one-piece/1", "parseEpisodes raw: url");
+// A self-reference must not hang the walk
+assertEqual(decodeDevalue([{ b: 1 }, { self: 1 }]), { b: { self: null } }, "decodeDevalue: cycle guards");
 
-// A title with a bracket must not cost the episode list
-const bracketEpHtml = '<html><body>"episodes":[{"id":1,"number":"1","title":"[A"}]</body></html>';
-assertEqual(parser.parseEpisodes(bracketEpHtml, "one-piece").length, 1, "parseEpisodes: a bracket in a title is not the end of the list");
+// Floats ride as payload values too
+assertEqual(decodeDevalue([{ score: 1 }, 7.57]), { score: 7.57 }, "decodeDevalue: floats");
 
-// --- parseEpisodes: escaped JSON inside a self.__next_f.push script ---
-const scriptEpHtml =
-  '<html><body><script>self.__next_f.push([1,"{\\"episodes\\":[{\\"id\\":10,\\"number\\":\\"7\\"}]}")</script></body></html>';
-const scriptEps = parser.parseEpisodes(scriptEpHtml, "one-piece");
-assertEqual(scriptEps.length, 1, "parseEpisodes script: one episode");
-assertEqual(scriptEps[0]?.number, "7", "parseEpisodes script: number");
+// --- extractDataNode ---
 
-// --- parseEpisodes: plain link fallback ---
-const linkHtml = [
-  '<html><body>',
-  '<a href="/ver/one-piece/1">Ep 1</a>',
-  '<a href="/ver/one-piece/2">Ep 2</a>',
-  '<a href="/ver/one-piece/1">Ep 1 de nuevo</a>',
-  '<a href="/ver/other-anime/3">Otro anime</a>',
-  '</body></html>',
-].join("\n");
-const fallbackEps = parser.parseEpisodes(linkHtml, "one-piece");
-assertEqual(fallbackEps.map((e) => e.number), ["1", "2"], "parseEpisodes fallback: deduped, wrong slug skipped");
+const page = {
+  type: "data",
+  nodes: [
+    null,
+    { type: "data", data: [{ user: 1 }, null] },
+    { type: "data", data: [{ results: 1, pagination: 2 }, [3], { currentPage: 4, totalPages: 5 }, "card-slug", 3, 4] },
+  ],
+} as unknown as string;
+const node = extractDataNode(JSON.stringify(page));
+assertEqual(node.notFound, false, "extractDataNode: data node");
+assertEqual(node.root, { results: ["card-slug"], pagination: { currentPage: 3, totalPages: 4 } }, "extractDataNode: deref");
 
-// --- extractMetaTags ---
-const meta = parser.extractMetaTags(
-  '<html><head><meta property="og:title" content="One Piece">' +
-    '<meta property="og:image" content="/b.jpg">' +
-    '<meta name="description" content="Synopsis text"></head></html>',
+// The route answers 404 inside a 200: the caller decides what null means
+const missing = extractDataNode(JSON.stringify({
+  type: "data",
+  nodes: [null, null, { type: "error", error: { message: "Titulo no encontrado" }, status: 404 }],
+}));
+assertEqual(missing.notFound, true, "extractDataNode: in-band 404");
+
+// An HTML body is a block page, not data
+didThrow(() => extractDataNode("<!doctype html><html>Just a moment</html>"), "extractDataNode: html rejects");
+
+// --- parseCatalog ---
+
+const catalog = parseCatalog({
+  results: [
+    { id: "4479", title: "Battle Spirits", slug: "battle-spirits", category: { name: "TV Anime" } },
+    { id: 4476, title: "Otra", slug: "otra", category: { name: "ONA" } },
+    { title: "sin id", slug: "x" },
+  ],
+  pagination: { currentPage: 2, totalPages: 50 },
+});
+assertEqual(catalog.items.length, 2, "parseCatalog: cards without id are skipped");
+assertEqual(catalog.pagination, { page: 2, lastPage: 50 }, "parseCatalog: pagination");
+
+// --- parseDetail ---
+
+const detail = parseDetail(
+  {
+    media: {
+      id: 4496,
+      title: "Chitose-kun wa Ramune Bin no Naka Part 2",
+      synopsis: " Segunda parte. ",
+      status: 2,
+      genres: [{ name: "Escolares" }, { name: "Harem" }],
+      episodes: [
+        { id: 60429, number: 1 },
+        { id: 60505, number: 2 },
+      ],
+      relations: [{ type: 1, destination: { id: 2923, slug: "part-1", title: "Part 1" } }],
+    },
+  },
+  "chitose-part-2",
 );
-assertEqual(meta.title, "One Piece", "meta title");
-assertEqual(meta.banner, "/b.jpg", "meta banner");
-assertEqual(meta.description, "Synopsis text", "meta description");
+assertEqual(detail.title, "Chitose-kun wa Ramune Bin no Naka Part 2", "parseDetail: title");
+assertEqual(detail.image, "https://cdn.animeav1.com/covers/4496.jpg", "parseDetail: deterministic cover");
+assertEqual(detail.synopsis, "Segunda parte.", "parseDetail: synopsis trimmed");
+assertEqual(detail.status, "En emisión", "parseDetail: status label");
+assertEqual(detail.genres, ["Escolares", "Harem"], "parseDetail: genres");
+assertEqual(detail.episodes[0], { id: "60429", number: "1", url: "/media/chitose-part-2/1" }, "parseDetail: episodes");
+assertEqual(detail.relations?.prequel[0]?.slug, "part-1", "parseDetail: prequel relation");
+assertEqual(detail.relations?.prequel[0]?.poster, "https://cdn.animeav1.com/covers/2923.jpg", "parseDetail: relation cover");
 
-// --- isChallengeHtml ---
-assert(
-  isChallengeHtml('<html><head><title>Just a moment...</title></head><body></body></html>'),
-  "challenge title is detected",
-);
-assert(
-  isChallengeHtml('<html><body><div id="challenge-error-text"></div></body></html>'),
-  "challenge id is detected",
-);
-assert(
-  !isChallengeHtml('<html><head><title>One Piece</title></head><body>cards</body></html>'),
-  "a normal page is not a challenge",
-);
+// --- parseEpisodeServers ---
 
-// --- parsePagination ---
-// Markup copied from a real /directorio listing (filtered, page 1 of 2)
-const pagination = (page: number, lastPage: number, withNext: boolean) => [
-  '<nav aria-label="Paginaci\u00f3n" class="mt-20 flex items-center justify-center gap-8">',
-  '<span class="h-12 w-12"></span>',
-  '<div class="flex flex-col items-center gap-0.5">',
-  '<span class="text-[10px] font-black tracking-widest text-muted-foreground uppercase">P\u00e1gina</span>',
-  `<span class="text-sm font-black text-foreground">${page}<span class="mx-2 text-muted-foreground">/</span>${lastPage}</span>`,
-  '</div>',
-  withNext
-    ? '<a rel="next" aria-label="P\u00e1gina siguiente" class="flex h-12 w-12" href="/directorio?year=&amp;page=2&amp;genre=&amp;type=&amp;status="></a>'
-    : '<span class="h-12 w-12"></span>',
-  '</nav>',
-].join("");
-
-assertEqual(parsePagination(pagination(1, 2, true)), { page: 1, lastPage: 2 }, "pagination: first of two");
-assertEqual(parsePagination(pagination(2, 2, false)), { page: 2, lastPage: 2 }, "pagination: last page");
-assertEqual(parsePagination(pagination(3, 7, true)), { page: 3, lastPage: 7 }, "pagination: middle page");
-assertEqual(parsePagination("<html><body>no listing</body></html>"), { page: 1, lastPage: 1 }, "pagination: no footer means one page");
-assertEqual(
-  parsePagination('<a rel="next" href="/directorio?page=2"></a>'),
-  { page: 1, lastPage: 2 },
-  "pagination: a next link without the counter still means another page",
-);
-
-console.log("parsers ok");
+const servers = parseEpisodeServers({
+  embeds: {
+    SUB: [
+      { server: "HLS", url: "https://player.zilla-networks.com/play/abc" },
+      { server: "Voe", url: "https://voe.sx/e/x" },
+      { server: "Byse", url: "https://byselapuix.com/e/ep5" },
+    ],
+    LAT: [{ server: "HLS", url: "https://player.zilla-networks.com/play/def" }],
+  },
+});
+assertEqual(servers, [
+  { id: "HLS_SUB", title: "HLS", url: "https://player.zilla-networks.com/play/abc", language: "Subtitulado" },
+  { id: "Byse_SUB", title: "Byse", url: "https://byselapuix.com/e/ep5", language: "Subtitulado" },
+  { id: "HLS_LAT", title: "HLS", url: "https://player.zilla-networks.com/play/def", language: "Latino" },
+], "parseEpisodeServers: only understood servers ride the ladder");

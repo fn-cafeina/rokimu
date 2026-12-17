@@ -1,368 +1,186 @@
-import type { Anime, AnimeRelations, Episode } from "@/types";
-import { TMDB_IMAGE_BASE } from "@/config/source";
-import { logger } from "@/utils/logger";
-
-function sanitizeTitle(title: string): string {
-  return title
-    .replace(/&amp;/g, "&")
-    .replace(/<[^>]*>/g, "")
-    .trim();
-}
-
-export function extractJson(text: string, key: string, sChar: string, eChar: string): string {
-  const idx = text.indexOf(key);
-  if (idx === -1) return "";
-  const start = text.indexOf(sChar, idx + key.length);
-  if (start === -1) return "";
-  let depth = 1;
-  let end = start + 1;
-  // Strings are skipped: a bracket inside a title is text, and counting it ends
-  // the scan early or never, which turns a valid payload into an empty list
-  let inString = false;
-  while (depth > 0 && end < text.length) {
-    const char = text[end];
-    if (inString) {
-      if (char === "\\") end += 1;
-      else if (char === '"') inString = false;
-    } else if (char === '"') {
-      inString = true;
-    } else if (char === sChar) depth++;
-    else if (char === eChar) depth--;
-    end++;
-  }
-  return text.slice(start, end);
-}
-
-function cleanUrl(url: string): string {
-  return url.replace(/^\/+/, "").replace(/\/+$/, "");
-}
-
-const CARD_LINK_REGEX = /<a[^>]*class="group block"[^>]*href="\/anime\/([^"]+)"[^>]*>[\s\S]*?<img[^>]*(?:src|data-src)="([^"]*)"[\s\S]*?alt="([^"]*)"/g;
-
-function createAnimeCard(url: string, image: string, title: string): Anime {
-  return {
-    title: cleanTitle(sanitizeTitle(title)),
-    image,
-    url: cleanUrl(url),
-    status: "",
-  };
-}
-
-export function cleanTitle(raw: string): string {
-  return raw.replace(/^Ver\s+/i, "").replace(/\s+Sub\s+.*$/i, "").trim();
-}
-
-export class HtmlParser {
-  parseCards(html: string): Anime[] {
-    const seen = new Set<string>();
-    const cards: Anime[] = [];
-    let match: RegExpExecArray | null;
-    while ((match = CARD_LINK_REGEX.exec(html)) !== null) {
-      const url = match[1]!;
-      if (!url || seen.has(url)) continue;
-      seen.add(url);
-      cards.push(createAnimeCard(url, match[2]!, match[3]!));
-    }
-    return cards;
-  }
-
-  parseEpisodes(html: string, slug: string): Episode[] {
-    const parse = (json: string): Episode[] => {
-      try {
-        const episodes = JSON.parse(json);
-        if (!Array.isArray(episodes)) return [];
-        return episodes
-          .filter((ep: { id: unknown; number: unknown }) => ep.id != null && ep.number != null)
-          .map((ep: { id: unknown; number: unknown }) => ({
-            id: String(ep.id),
-            number: String(ep.number),
-            url: `/ver/${slug}/${ep.number}`,
-          }));
-      } catch {
-        return [];
-      }
-    };
-
-    const rawJsonMatch = extractJson(html, '"episodes":', "[", "]");
-    if (rawJsonMatch) {
-      logger.debug("parsers", `Extracted episodes via raw HTML for ${slug}`);
-      return parse(rawJsonMatch);
-    }
-
-    const scripts = html.matchAll(/<script[^>]*>(.*?)<\/script>/gs);
-    for (const match of scripts) {
-      const text = match[1]!.replace(/\\"/g, '"');
-      const scriptJsonMatch = extractJson(text, '"episodes":', "[", "]");
-      if (scriptJsonMatch) {
-        logger.debug("parsers", `Extracted episodes via script JSON for ${slug}`);
-        return parse(scriptJsonMatch);
-      }
-    }
-
-    logger.debug("parsers", `Falling back to HTML parsing for ${slug}`);
-    return this.parseEpisodesFromHtml(html, slug);
-  }
-
-  parseEpisodesFromHtml(html: string, slug: string): Episode[] {
-    const episodeRegex = /<a[^>]*href="\/ver\/([^/]+)\/(\d+)"[^>]*>/g;
-    const episodes: Episode[] = [];
-    const seen = new Set<string>();
-    let match;
-
-    while ((match = episodeRegex.exec(html)) !== null) {
-      const episodeSlug = match[1];
-      const number = match[2]!;
-      if (episodeSlug !== slug) continue;
-      const key = `${slug}-${number}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      episodes.push({ id: number, number, url: `/ver/${slug}/${number}` });
-    }
-
-    if (episodes.length === 0) {
-      logger.debug("parsers", `No episodes extracted for ${slug} from HTML`);
-    }
-    return episodes;
-  }
-
-  extractMetaTags(html: string): { title: string | null; banner: string | null; description: string | null } {
-    const titleMatch = html.match(/<meta property="og:title" content="([^"]+)"/);
-    const bannerMatch = html.match(/<meta property="og:image" content="([^"]+)"/);
-    const descriptionMatch = html.match(/<meta name="description" content="([^"]+)"/);
-    return {
-      title: titleMatch?.[1] ?? null,
-      banner: bannerMatch?.[1] ?? null,
-      description: descriptionMatch?.[1] ?? null,
-    };
-  }
-
-  extractTitleFromHtml(html: string): string {
-    const h1Match = html.match(/<h1[^>]*>([^<]+)<\/h1>/);
-    return h1Match?.[1]?.trim() ?? "";
-  }
-
-  extractStatusFromHtml(html: string): string {
-    const statusRegex = /<span[^>]*class="[^"]*\b(?:text-primary|text-muted-foreground)\b[^"]*"[^>]*>([^<]+)<\/span>/gi;
-    const statusMatch = html.match(statusRegex);
-    if (statusMatch) {
-      for (const match of statusMatch) {
-        const textMatch = match.match(/>([^<]+)<\//);
-        if (textMatch) {
-          const text = textMatch[1]!.trim();
-          if (/^en\s*emisi[oó]n$/i.test(text)) return "En emisión";
-          if (/^finalizado$/i.test(text)) return "Finalizado";
-        }
-      }
-    }
-    return "";
-  }
-
-  extractSynopsisFromDom(html: string): string | null {
-    const domOverview = html.match(/page_overview__[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-    if (domOverview) {
-      const cleaned = domOverview[1]!.replace(/<[^>]*>/g, "").trim();
-      if (cleaned.length > 20) return cleaned;
-    }
-    return null;
-  }
-
-  /** The page's JSON-LD block, parsed once for the three fields the detail needs. */
-  extractFromJsonLd(html: string): { description: string | null; image: string | null; genres: string[] } {
-    const empty = { description: null, image: null, genres: [] };
-    const jsonLdMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-    if (!jsonLdMatch) return empty;
-    let data: { description?: unknown; image?: unknown; genre?: unknown };
-    try {
-      data = JSON.parse(jsonLdMatch[1]!);
-    } catch {
-      return empty;
-    }
-    let image: string | null = null;
-    if (typeof data.image === "string") image = data.image;
-    else if (Array.isArray(data.image) && data.image.length > 0) image = data.image[0];
-    return {
-      description: typeof data.description === "string" ? data.description : null,
-      image,
-      genres: Array.isArray(data.genre) ? data.genre.map(String) : [],
-    };
-  }
-
-  extractSynopsisFromRsc(rsc: string, fullHtml: string): string | null {
-    const ovMatch = rsc.match(
-      /page_overview__[^"]*"\s*,\s*"children"\s*:\s*"((?:\\.|[^"\\])*)"/
-    );
-    if (ovMatch) {
-      const val = ovMatch[1]!;
-      if (val.startsWith("$")) {
-        const rid = val.slice(1);
-        const resolved = this.resolveRscReference(fullHtml, rid);
-        if (resolved != null && resolved.length > 20) return resolved;
-      } else {
-        try {
-          const parsed = JSON.parse('"' + val + '"');
-          if (typeof parsed === "string" && parsed.length > 20) return parsed;
-        } catch {
-          if (val.length > 20) return val;
-        }
-      }
-    }
-
-    const tMatch = rsc.match(/^\d+:T(?:\w+,)?([\s\S]+)$/);
-    if (tMatch) {
-      const candidate = tMatch[1]!;
-      if (candidate.length > 30 && !candidate.startsWith("Ver ")) {
-        return candidate;
-      }
-    }
-    return null;
-  }
-
-  extractPosterFromRsc(rsc: string): string {
-    const posterMatch = rsc.match(/"poster"\s*:\s*"([^"]+)"/);
-    if (posterMatch) {
-      const path = posterMatch[1]!;
-      if (path.startsWith("http")) return path;
-      if (path.startsWith("/")) return `${TMDB_IMAGE_BASE}${path}`;
-    }
-    const tmdbPattern = `${TMDB_IMAGE_BASE}/`;
-    const idx = rsc.indexOf(tmdbPattern);
-    if (idx !== -1) {
-      const end = rsc.indexOf('"', idx + tmdbPattern.length);
-      return end !== -1 ? rsc.slice(idx, end) : "";
-    }
-    return "";
-  }
-
-  parseRscPayload(text: string): string {
-    const s = text.indexOf("([");
-    const e = text.lastIndexOf("])");
-    if (s === -1 || e === -1 || e <= s) return "";
-    try {
-      const slice = text.slice(s + 1, e + 1);
-      const a = JSON.parse(slice);
-      if (!Array.isArray(a) || typeof a[1] !== "string") {
-        logger.debug("parsers", "Unexpected RSC array format");
-        return "";
-      }
-      return a[1];
-    } catch {
-      logger.warn("parsers", "JSON parse failed");
-      return "";
-    }
-  }
-
-  parseAllFromScripts(html: string): { poster: string; synopsis: string | null; relations: AnimeRelations | null } {
-    let poster = "";
-    let synopsis: string | null = null;
-    let relations: AnimeRelations | null = null;
-    let synopsisLocked = false;
-    let relationsLocked = false;
-
-    const scripts = html.matchAll(/<script[^>]*>(.*?)<\/script>/gs);
-    for (const match of scripts) {
-      const text = match[1]!;
-      if (!text.includes("self.__next_f.push")) continue;
-
-      if (!poster) poster = this.extractPosterFromRsc(text);
-
-      const p = this.parseRscPayload(text);
-      if (!synopsisLocked && p) {
-        const result = this.extractSynopsisFromRsc(p, html);
-        if (result != null) { synopsis = result; synopsisLocked = true; }
-      }
-      if (!relationsLocked && p) {
-        const result = this.extractRelations(p);
-        if (result != null) { relations = result; relationsLocked = true; }
-      }
-    }
-    return { poster, synopsis, relations };
-  }
-
-  private resolveRscReference(html: string, refId: string): string | null {
-    try {
-      const hexPattern = new RegExp('"' + refId + ':T\\w+,((?:[^"\\\\]|\\\\.)*)"(?:,|$)', "");
-      const hexMatch = html.match(hexPattern);
-      if (hexMatch) return this.unescapeRscValue(hexMatch[1]!);
-
-      const refPattern = new RegExp('"' + refId + '":\\s*T\\d+,"((?:[^"\\\\]|\\\\.)*)"', "");
-      const refMatch = html.match(refPattern);
-      if (refMatch) return this.unescapeRscValue(refMatch[1]!);
-    } catch {
-    }
-    return null;
-  }
-
-  private unescapeRscValue(raw: string): string {
-    return raw.replace(/\\\\/g, "\\").replace(/\\"/g, '"').replace(/\\n/g, "\n");
-  }
-
-  extractRelations(rsc: string): AnimeRelations | null {
-    const key = '"relations":{"prequel":';
-    const idx = rsc.indexOf(key);
-    if (idx === -1) return null;
-
-    const start = rsc.indexOf("{", idx);
-    if (start === -1) return null;
-
-    let depth = 1;
-    let end = start + 1;
-    while (depth > 0 && end < rsc.length) {
-      if (rsc[end] === "{") depth++;
-      else if (rsc[end] === "}") depth--;
-      end++;
-    }
-
-    const raw = rsc.slice(start, end);
-    try {
-      const parsed = JSON.parse(raw) as AnimeRelations;
-      const normalize = (item: { poster: string }) => {
-        if (item.poster && !item.poster.startsWith("http")) {
-          item.poster = `${TMDB_IMAGE_BASE}${item.poster}`;
-        }
-      };
-      parsed.prequel.forEach(normalize);
-      parsed.sequel.forEach(normalize);
-      parsed.related.forEach(normalize);
-      return parsed;
-    } catch {
-      return null;
-    }
-  }
-}
+import type { AnimeDetail, AnimeRelations, Episode, RelatedAnime } from "@/types";
+import { coverUrl, LANGUAGE_MAP, statusLabel } from "@/config/source";
 
 export interface Pagination {
-  /** Page the server actually rendered */
   page: number;
-  /** Last page for this filter combination */
   lastPage: number;
 }
 
-const PAGINATION_REGEX = /text-sm font-black text-foreground">(\d+)<span[^>]*>\/<\/span>(\d+)</;
-const NEXT_LINK_REGEX = /<a[^>]*rel="next"/;
-
 /**
- * The listing prints "Página X/Y" and renders a `rel="next"` link only when
- * another page exists. No markup at all means a single page, not "unknown".
+ * The source is a SvelteKit app: every route answers `__data.json` with a
+ * devalue payload. Index 0 is the root; every integer stored inside an object
+ * or array is a reference into the payload array, resolved recursively.
  */
-export function parsePagination(html: string): Pagination {
-  const match = PAGINATION_REGEX.exec(html);
-  if (match == null) {
-    return { page: 1, lastPage: NEXT_LINK_REGEX.test(html) ? 2 : 1 };
-  }
-  return { page: Number(match[1]), lastPage: Number(match[2]) };
+export function decodeDevalue(payload: unknown[]): unknown {
+  const resolve = (index: number, seen: ReadonlySet<number>): unknown => {
+    if (seen.has(index)) return null;
+    const value = payload[index];
+    if (value == null || typeof value !== "object") return value;
+    const next = new Set(seen);
+    next.add(index);
+    if (Array.isArray(value)) {
+      return value.map((item) => (typeof item === "number" ? resolve(item, next) : item));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = typeof item === "number" ? resolve(item, next) : item;
+    }
+    return out;
+  };
+  return resolve(0, new Set());
+}
+
+export interface DataNodeResult {
+  root: Record<string, unknown> | null;
+  /** The route itself answered 404 inside a 200 response */
+  notFound: boolean;
 }
 
 /**
- * Cloudflare challenge fingerprint, shared with the WebView worker so both sides
- * recognize the same page. Titles survive localization, ids are stable.
+ * The `nodes` array carries the layout (index 1) and the page (index 2); the
+ * page node holds the devalue payload or an in-band error.
  */
-export const CHALLENGE_TITLES = ["Just a moment", "Attention Required"] as const;
-export const CHALLENGE_IDS = ["challenge-form", "challenge-error-text", "cf-challenge-running"] as const;
+export function extractDataNode(body: string): DataNodeResult {
+  let json: { nodes?: (Record<string, unknown> | null)[] };
+  try {
+    json = JSON.parse(body) as typeof json;
+  } catch {
+    // An HTML body here means the origin answered a challenge, not data
+    throw new Error("challenge-body");
+  }
+  const node = json.nodes?.[2];
+  if (node == null) throw new Error("data node missing");
+  if (node["type"] === "error") {
+    return { root: null, notFound: node["status"] === 404 };
+  }
+  const data = node["data"];
+  if (!Array.isArray(data)) throw new Error("data payload missing");
+  const root = decodeDevalue(data);
+  if (root == null || typeof root !== "object") throw new Error("data root missing");
+  return { root: root as Record<string, unknown>, notFound: false };
+}
 
-/** A challenge page is a full HTML document with no app content */
-export function isChallengeHtml(html: string): boolean {
-  return (
-    CHALLENGE_TITLES.some((title) => html.includes(`<title>${title}`)) ||
-    CHALLENGE_IDS.some((id) => html.includes(`id="${id}"`))
-  );
+// --- catalog and search: both ride the same `/catalogo` payload ---
+
+interface RawCard {
+  id: unknown;
+  title: unknown;
+  slug: unknown;
+  category?: { name?: unknown } | null;
+}
+
+function readCards(results: unknown): { id: string; title: string; slug: string; categoryName: string | null }[] {
+  if (!Array.isArray(results)) return [];
+  return results.flatMap((item) => {
+    const card = item as RawCard | null;
+    if (card == null || typeof card.slug !== "string" || typeof card.title !== "string") return [];
+    const id = card.id != null ? String(card.id) : "";
+    if (id === "") return [];
+    const categoryName = typeof card.category?.name === "string" ? card.category.name : null;
+    return [{ id, title: card.title, slug: card.slug, categoryName }];
+  });
+}
+
+export function parseCatalog(root: Record<string, unknown>): { items: { id: string; title: string; slug: string; categoryName: string | null }[]; pagination: Pagination } {
+  const pagination = root["pagination"] as { currentPage?: unknown; totalPages?: unknown } | null;
+  const page = typeof pagination?.currentPage === "number" ? pagination.currentPage : 1;
+  const lastPage = typeof pagination?.totalPages === "number" ? pagination.totalPages : 1;
+  return { items: readCards(root["results"]), pagination: { page, lastPage } };
+}
+
+// --- detail ---
+
+const RELATION_LABELS: Record<number, "prequel" | "sequel" | "related"> = {
+  1: "prequel",
+  2: "sequel",
+};
+
+function readRelations(raw: unknown): AnimeRelations | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const relations: AnimeRelations = { prequel: [], sequel: [], related: [] };
+  for (const item of raw) {
+    const relation = item as { type?: unknown; destination?: { id?: unknown; slug?: unknown; title?: unknown } | null } | null;
+    const destination = relation?.destination;
+    if (destination == null || typeof destination.slug !== "string" || typeof destination.title !== "string") continue;
+    const id = typeof destination.id === "number" ? destination.id : Number(destination.id);
+    if (!Number.isFinite(id)) continue;
+    const related: RelatedAnime = {
+      id,
+      name: destination.title,
+      poster: coverUrl(id),
+      slug: destination.slug,
+      type: "",
+      vote_average: 0,
+    };
+    const key = typeof relation?.type === "number" ? RELATION_LABELS[relation.type] : undefined;
+    if (key === "prequel") relations.prequel.push(related);
+    else if (key === "sequel") relations.sequel.push(related);
+    else relations.related.push(related);
+  }
+  return relations;
+}
+
+export function parseDetail(root: Record<string, unknown>, slug: string): AnimeDetail {
+  const media = root["media"] as Record<string, unknown> | null;
+  if (media == null) throw new Error("media missing");
+  const id = typeof media["id"] === "number" ? media["id"] : Number(media["id"]);
+  const image = Number.isFinite(id) ? coverUrl(id) : "";
+
+  const genres: string[] = Array.isArray(media["genres"])
+    ? media["genres"].flatMap((genre) => {
+        const name = (genre as { name?: unknown } | null)?.name;
+        return typeof name === "string" ? [name] : [];
+      })
+    : [];
+
+  const episodes: Episode[] = Array.isArray(media["episodes"])
+    ? media["episodes"].flatMap((item) => {
+        const episode = item as { id?: unknown; number?: unknown } | null;
+        if (episode == null || !Number.isFinite(Number(episode.number))) return [];
+        const number = String(episode.number);
+        return [{ id: String(episode.id ?? number), number, url: `/media/${slug}/${number}` }];
+      })
+    : [];
+
+  return {
+    title: typeof media["title"] === "string" ? media["title"] : "",
+    image,
+    synopsis: typeof media["synopsis"] === "string" ? media["synopsis"].trim() : "",
+    banner: image,
+    status: statusLabel(typeof media["status"] === "number" ? media["status"] : null),
+    genres,
+    episodes,
+    relations: readRelations(media["relations"]),
+    url: slug,
+  };
+}
+
+// --- episode servers ---
+
+interface RawEmbed {
+  server?: unknown;
+  url?: unknown;
+}
+
+/**
+ * The payload groups the embeds under a language key (`variants` names them).
+ * Only the two understood servers ride the ladder; the rest stay out until
+ * their player is understood.
+ */
+export function parseEpisodeServers(root: Record<string, unknown>): { id: string; title: string; url: string; language: string }[] {
+  const embeds = root["embeds"] as Record<string, unknown> | null;
+  if (embeds == null) return [];
+  const servers: { id: string; title: string; url: string; language: string }[] = [];
+  for (const [variant, list] of Object.entries(embeds)) {
+    if (!Array.isArray(list)) continue;
+    const language = LANGUAGE_MAP[variant] ?? variant;
+    for (const item of list) {
+      const embed = item as RawEmbed | null;
+      const server = embed?.server;
+      if (server !== "HLS" && server !== "Byse") continue;
+      if (typeof embed?.url !== "string" || embed.url === "") continue;
+      servers.push({ id: `${server}_${variant}`, title: server, url: embed.url, language });
+    }
+  }
+  return servers;
 }

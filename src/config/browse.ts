@@ -1,8 +1,9 @@
-// One route carries every filter: `/directorio` reads `genre`, `type`, `status`
-// and `year` server-side and they combine. The taxonomy pages (`/genero/<slug>`,
-// `/anio/<year>`) ignore any extra param, so they are not used for filtering.
+// One route carries every filter: `/catalogo` reads `genre`, `category`,
+// `status`, `minYear`/`maxYear`, `letter` and `page` server-side and they
+// combine. The search uses the same route with `search`, so text and filters
+// share one grid and one pagination.
 const BROWSE = {
-  home: "/directorio",
+  home: "/catalogo",
 };
 
 export interface BrowseFilter {
@@ -19,84 +20,93 @@ export interface BrowseOption {
   label: string;
 }
 
-/** `type` values as the site's own select uses them */
+/** `category` values, as the site's own select uses the slugs */
 export const BROWSE_TYPES: BrowseOption[] = [
-  { value: "TV", label: "Serie" },
-  { value: "Movie", label: "Película" },
-  { value: "Special", label: "Especial" },
-  { value: "OVA", label: "Ova" },
-  { value: "ONA", label: "Ona" },
+  { value: "tv-anime", label: "Serie" },
+  { value: "pelicula", label: "Película" },
+  { value: "especial", label: "Especial" },
+  { value: "ova", label: "Ova" },
+  { value: "ona", label: "Ona" },
 ];
 
-/** `status` values: the numbers are the site's, the labels are its own too */
+/** `status` values: the site echoes its own names back in the data payload */
 export const BROWSE_STATUSES: BrowseOption[] = [
-  { value: "0", label: "Finalizado" },
-  { value: "1", label: "En Emisión" },
-  { value: "2", label: "Pausado" },
-  { value: "3", label: "Próximamente" },
+  { value: "finalizado", label: "Finalizado" },
+  { value: "emision", label: "En Emisión" },
+  { value: "proximamente", label: "Próximamente" },
 ];
 
+/** The site's own genre list, slug by slug */
 export const GENRES: BrowseOption[] = [
   { value: "accion", label: "Acción" },
-  { value: "artes-marciales", label: "Artes Marciales" },
   { value: "aventura", label: "Aventura" },
   { value: "ciencia-ficcion", label: "Ciencia Ficción" },
   { value: "comedia", label: "Comedia" },
   { value: "deportes", label: "Deportes" },
-  { value: "detectives", label: "Detectives" },
   { value: "drama", label: "Drama" },
-  { value: "ecchi", label: "Ecchi" },
-  { value: "escolar", label: "Escolar" },
-  { value: "espacio", label: "Espacio" },
   { value: "fantasia", label: "Fantasía" },
+  { value: "misterio", label: "Misterio" },
+  { value: "recuentos-de-la-vida", label: "Recuentos de la Vida" },
+  { value: "romance", label: "Romance" },
+  { value: "seinen", label: "Seinen" },
+  { value: "shoujo", label: "Shoujo" },
+  { value: "shounen", label: "Shounen" },
+  { value: "sobrenatural", label: "Sobrenatural" },
+  { value: "suspenso", label: "Suspenso" },
+  { value: "terror", label: "Terror" },
+  { value: "antropomorfico", label: "Antropomórfico" },
+  { value: "artes-marciales", label: "Artes Marciales" },
+  { value: "carreras", label: "Carreras" },
+  { value: "detectives", label: "Detectives" },
+  { value: "ecchi", label: "Ecchi" },
+  { value: "elenco-adulto", label: "Elenco Adulto" },
+  { value: "escolares", label: "Escolares" },
+  { value: "espacial", label: "Espacial" },
   { value: "gore", label: "Gore" },
+  { value: "gourmet", label: "Gourmet" },
   { value: "harem", label: "Harem" },
   { value: "historico", label: "Histórico" },
-  { value: "horror", label: "Horror" },
+  { value: "idols-hombre", label: "Idols (Hombre)" },
+  { value: "idols-mujer", label: "Idols (Mujer)" },
+  { value: "infantil", label: "Infantil" },
   { value: "isekai", label: "Isekai" },
   { value: "josei", label: "Josei" },
-  { value: "juegos", label: "Juegos" },
+  { value: "juegos-estrategia", label: "Juegos Estrategia" },
   { value: "mahou-shoujo", label: "Mahou Shoujo" },
   { value: "mecha", label: "Mecha" },
   { value: "militar", label: "Militar" },
-  { value: "misterio", label: "Misterio" },
-  { value: "mitologico", label: "Mitológico" },
-  { value: "musica", label: "Musica" },
+  { value: "mitologia", label: "Mitología" },
+  { value: "musica", label: "Música" },
   { value: "parodia", label: "Parodia" },
   { value: "psicologico", label: "Psicológico" },
-  { value: "recuentos-de-la-vida", label: "Recuentos De La Vida" },
-  { value: "romance", label: "Romance" },
-  { value: "samurais", label: "Samurais" },
-  { value: "seinen", label: "Seinen" },
-  { value: "shoujo", label: "Shoujo" },
+  { value: "samurai", label: "Samurai" },
   { value: "shoujo-ai", label: "Shoujo Ai" },
-  { value: "shounen", label: "Shounen" },
   { value: "shounen-ai", label: "Shounen Ai" },
-  { value: "sobrenatural", label: "Sobrenatural" },
-  { value: "soft-hentai", label: "Soft Hentai" },
-  { value: "super-poderes", label: "Super Poderes" },
-  { value: "suspenso", label: "Suspenso" },
+  { value: "superpoderes", label: "Superpoderes" },
   { value: "vampiros", label: "Vampiros" },
 ];
 
-const FIRST_YEAR = 1970;
+const FIRST_YEAR = 1990;
 
-/** The site's own year select: the current year down to 1970 */
+/** The site's own year range: the current year down to 1990 */
 export const YEARS: number[] = Array.from(
   { length: new Date().getFullYear() - FIRST_YEAR + 1 },
   (_, index) => new Date().getFullYear() - index,
 );
 
-/** Empty strings, never omitted: the site's own URLs keep every key present */
+/** Only the picked values travel: the route ignores absent keys */
 export function browseQuery(filter: BrowseFilter, page: number): string {
-  const params: [string, string][] = [
-    ["year", filter.year != null ? String(filter.year) : ""],
-    ["page", String(page)],
-    ["genre", filter.genre ?? ""],
-    ["type", filter.type ?? ""],
-    ["status", filter.status ?? ""],
-  ];
-  return `${BROWSE.home}?${params.map(([key, value]) => `${key}=${value}`).join("&")}`;
+  const params = new URLSearchParams();
+  if (filter.genre != null) params.set("genre", filter.genre);
+  if (filter.type != null) params.set("category", filter.type);
+  if (filter.status != null) params.set("status", filter.status);
+  if (filter.year != null) {
+    params.set("minYear", String(filter.year));
+    params.set("maxYear", String(filter.year));
+  }
+  params.set("page", String(page));
+  const query = params.toString();
+  return query === "" ? BROWSE.home : `${BROWSE.home}?${query}`;
 }
 
 /** What the filter button says: the picked values, or how many */
