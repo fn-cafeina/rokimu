@@ -1,48 +1,38 @@
 import { TIMEOUTS } from "@/config/cache";
-import { SOURCE_CONFIG, LANGUAGE_MAP } from "@/config/source";
+import { coverUrl, SOURCE_CONFIG, USER_AGENT } from "@/config/source";
 import { logger } from "@/utils/logger";
 import { SourceError } from "@/utils/errors";
 import { backoffDelay } from "@/utils/retry";
 import { failurePlan, timeoutPlan } from "./fetchRules";
-import { sessionManager } from "./session";
-import { HtmlParser, cleanTitle, extractJson, isChallengeHtml, parsePagination, type Pagination } from "./parsers";
-import { buildHeaders, isSourceUrl } from "./requestHeaders";
+import { extractDataNode, parseCatalog, parseDetail, parseEpisodeServers, type Pagination } from "./parsers";
 import { extractBest } from "./extractors";
-import type {
-  Anime,
-  AnimeDetail,
-  VideoServer,
-  StreamUrlResult,
-} from "@/types";
+import type { AnimeDetail, VideoServer, StreamUrlResult } from "@/types";
 
-
-interface SessionResponse {
-  ok: boolean;
+/**
+ * One JSON response under the same timeout as the request itself: a host that
+ * sends headers and then stops left every caller waiting forever otherwise.
+ */
+interface JsonResponse {
   status: number;
-  /** Body read under the same timeout as the request itself. */
   body: string;
 }
 
-async function fetchWithSession(path: string, options: RequestInit = {}): Promise<SessionResponse> {
-  // The real response owns the verdict: stored cookies go out as-is, and a
-  // 403/challenge below enters the wash-and-retry ladder
-  const baseUrl = SOURCE_CONFIG.baseUrl;
+/**
+ * The source is a SvelteKit app: every read rides its `__data.json` endpoint,
+ * so the caller keeps site URLs ("/catalogo?genre=x") and the loop rewrites
+ * the path before the slash suffix.
+ */
+function dataPath(path: string): string {
+  const [route, query = ""] = path.split("?");
+  const clean = (route ?? "").replace(/\/+$/, "");
+  return query === "" ? `${clean}/__data.json` : `${clean}/__data.json?${query}`;
+}
 
-  const url = path.startsWith("http") ? path : `${baseUrl}${path}`;
-  // Only the source origin speaks for the session: a rejection from a foreign
-  // video host is that host's verdict, never grounds for a wash
-  const isSourceOrigin = isSourceUrl(url, baseUrl);
+async function fetchJson(path: string, options: RequestInit = {}): Promise<JsonResponse> {
+  const url = path.startsWith("http") ? path : `${SOURCE_CONFIG.baseUrl}${dataPath(path)}`;
+  const headers = { Accept: "application/json", "User-Agent": USER_AGENT, ...options.headers };
 
   for (let attempt = 0; attempt < TIMEOUTS.MAX_ATTEMPTS; attempt++) {
-    // Rebuilt per attempt: a Set-Cookie merge between attempts must reach the retry
-    const session = await sessionManager.getSession();
-    const headers = buildHeaders({
-      url,
-      baseUrl,
-      session,
-      extra: options.headers as Record<string, string>,
-    });
-    let timedOut = false;
     if (options.signal?.aborted) {
       // Navigation away or a newer request superseded this one: abort so
       // every store treats it as a silent cancellation, not a failure.
@@ -51,6 +41,7 @@ async function fetchWithSession(path: string, options: RequestInit = {}): Promis
       throw cancelled;
     }
     const controller = new AbortController();
+    let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
@@ -64,55 +55,26 @@ async function fetchWithSession(path: string, options: RequestInit = {}): Promis
 
     try {
       const res = await fetch(url, { ...options, headers, signal: controller.signal });
-
-      const setCookies: string[] = [];
-      res.headers.forEach((value, key) => {
-        if (key.toLowerCase() === "set-cookie") {
-          setCookies.push(value);
-        }
-      });
-      if (setCookies.length > 0 && isSourceOrigin) {
-        await sessionManager.mergeSetCookies(setCookies);
-      }
-
-      // The body is read here, with the timer still armed: a host that sends
-      // headers and then stops left every caller waiting forever
       const body = await res.text();
 
       if (!res.ok) {
         logger.info("fetch", `HTTP ${res.status} for ${url}`);
-        const plan = failurePlan({
-          status: res.status,
-          isSourceOrigin,
-          challengeBody: isChallengeHtml(body),
-          hasMoreAttempts,
-        });
-
-        if (plan === "wash") {
-          logger.info("fetch", `Auth error ${res.status} on the source origin, entering ladder`);
-          throw new SourceError("Authentication failed - session invalid", "AUTH_ERROR");
-        }
-        if (plan === "rejected") {
-          logger.info("fetch", `Foreign host rejected with ${res.status}: ${url}`);
-          throw new SourceError(`HTTP Error: ${res.status}`, "VIDEO_ERROR");
-        }
+        const plan = failurePlan({ status: res.status, hasMoreAttempts });
+        if (plan === "auth") throw new SourceError(`Origin refused with ${res.status}`, "AUTH_ERROR");
         if (plan === "retry") {
-          logger.info("fetch", `Retrying (${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for HTTP ${res.status}: ${url}`);
           await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
           continue;
         }
+        return { status: res.status, body };
       }
       logger.debug("fetch", `OK ${res.status} for ${url}`);
-      return { ok: res.ok, status: res.status, body };
+      return { status: res.status, body };
     } catch (error) {
-      if (error instanceof SourceError) {
-        throw error;
-      }
+      if (error instanceof SourceError) throw error;
       if (error instanceof Error && error.name === "AbortError") {
         if (timedOut && !options.signal?.aborted) {
           logger.warn("fetch", `Timeout (${TIMEOUTS.REQUEST_TIMEOUT / 1000}s, attempt ${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for ${url}`);
           if (timeoutPlan(attempt, TIMEOUTS.TIMEOUT_ATTEMPTS) === "retry") {
-            logger.info("fetch", `Retrying (${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) after timeout: ${url}`);
             await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
             continue;
           }
@@ -122,7 +84,6 @@ async function fetchWithSession(path: string, options: RequestInit = {}): Promis
       }
       logger.warn("fetch", `Network error (attempt ${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for ${url}`, error);
       if (hasMoreAttempts) {
-        logger.info("fetch", `Retrying (${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for network error: ${url}`);
         await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
         continue;
       }
@@ -136,14 +97,22 @@ async function fetchWithSession(path: string, options: RequestInit = {}): Promis
   throw new Error("Unreachable: MAX_ATTEMPTS is 0");
 }
 
-const htmlParser = new HtmlParser();
+/** Reads one page node, mapping the origin's in-band errors to app errors */
+async function readNode(path: string, options?: RequestInit): Promise<ReturnType<typeof extractDataNode>> {
+  const { status, body } = await fetchJson(path, options ?? {});
+  if (status !== 200) throw new SourceError(`HTTP Error: ${status}`, "NETWORK_ERROR");
+  try {
+    return extractDataNode(body);
+  } catch (error) {
+    if (error instanceof Error && error.message === "challenge-body") {
+      throw new SourceError("The origin answered a block page", "AUTH_ERROR");
+    }
+    throw new SourceError("Unexpected response from the source", "PARSER_ERROR");
+  }
+}
 
-/**
- * One page of a card grid. `/directorio` takes `page` plus the four filters and
- * answers with 28 cards and the pagination footer this returns.
- */
 export interface BrowsePage {
-  items: Anime[];
+  items: { title: string; image: string; url: string; status: string }[];
   pagination: Pagination;
 }
 
@@ -151,164 +120,58 @@ async function getBrowsePage(
   query: string,
   options?: { signal?: AbortSignal },
 ): Promise<BrowsePage> {
-  const { ok, status, body: html } = await fetchWithSession(query, options ?? {});
-  if (!ok) throw new SourceError(`HTTP Error: ${status}`, "NETWORK_ERROR");
-  const pagination = parsePagination(html);
-  const items = htmlParser.parseCards(html);
-  // The URL and the first title together prove whether the site applied the filter
+  const { root, notFound } = await readNode(query, options);
+  if (notFound || root == null) throw new SourceError(`HTTP Error: 404`, "NETWORK_ERROR");
+  const { items, pagination } = parseCatalog(root);
   logger.debug(
     "source",
     `Browse ${query} → page ${pagination.page}/${pagination.lastPage}, ${items.length} cards, first "${items[0]?.title ?? "-"}"`,
   );
-  if (items.length === 0) {
-    if (isChallengeHtml(html)) throw new SourceError("Challenge page — session invalid", "AUTH_ERROR");
-    // A filter combination with no matches is a normal answer, not a failure;
-    // the warning keeps a broken parse visible in the logs
-    if (pagination.page <= 1) {
-      logger.warn("source", `Browse rendered no cards (${html.length} bytes): ${query}`);
-      return { items, pagination: { page: 1, lastPage: 1 } };
-    }
-  }
-  return { items, pagination };
-}
-
-export interface RawSearchItem {
-  name: string;
-  slug: string;
-  poster: string;
-  type?: string;
-}
-
-// Raw search payload; the memory and storage caches both come from this one
-// endpoint call per query
-async function searchRaw(query: string, options?: { signal?: AbortSignal }): Promise<RawSearchItem[]> {
-  const { ok, status, body: text } = await fetchWithSession(
-    `/api/anime/search?q=${encodeURIComponent(query)}`,
-    options ?? {},
-  );
-  if (!ok) throw new SourceError(`HTTP Error: ${status}`, "NETWORK_ERROR");
-  let json: { data?: unknown };
-  try {
-    json = JSON.parse(text) as { data?: unknown };
-  } catch {
-    if (isChallengeHtml(text)) throw new SourceError("Challenge page — session invalid", "AUTH_ERROR");
-    throw new SourceError(`Unexpected response format for query: ${query}`, "PARSER_ERROR");
-  }
-  const items = json.data ?? [];
-  if (!Array.isArray(items)) throw new SourceError(`Unexpected response format for query: ${query}`, "PARSER_ERROR");
-  return items as RawSearchItem[];
-}
-
-async function getDetails(slug: string, options?: { signal?: AbortSignal }): Promise<AnimeDetail | null> {
-  const { ok, status, body: html } = await fetchWithSession(`/anime/${slug}`, options ?? {});
-  if (status === 404) return null;
-  if (!ok) throw new SourceError(`HTTP Error: ${status}`, "NETWORK_ERROR");
-  const detail = parseAnimeDetail(html, slug);
-  if (isChallengeHtml(html) || (!detail.title && !detail.image && !detail.synopsis)) {
-    throw new SourceError("Challenge page — session invalid", "AUTH_ERROR");
-  }
-  return detail;
-}
-
-function parseAnimeDetail(html: string, slug: string): AnimeDetail {
-  const meta = htmlParser.extractMetaTags(html);
-  const rscData = htmlParser.parseAllFromScripts(html);
-
-  const title = htmlParser.extractTitleFromHtml(html);
-  const status = htmlParser.extractStatusFromHtml(html);
-  const episodes = htmlParser.parseEpisodes(html, slug);
-
-  const jsonLd = htmlParser.extractFromJsonLd(html);
-  const domSynopsis = htmlParser.extractSynopsisFromDom(html);
-  const synopsis = rscData.synopsis ?? jsonLd.description ?? domSynopsis ?? meta.description ?? "";
-
-  const image = rscData.poster || (jsonLd.image ?? meta.banner ?? "");
-  const genres = jsonLd.genres;
-
   return {
-    // The h1 parser yields "" when it misses, so an empty string has to fall through
-    title: cleanTitle(title !== "" ? title : (meta.title ?? "")),
-    image,
-    synopsis,
-    banner: meta.banner ?? image,
-    status,
-    genres,
-    episodes,
-    relations: rscData.relations,
-    url: slug,
+    items: items.map((card) => ({ title: card.title, image: coverUrl(card.id), url: card.slug, status: card.categoryName ?? "" })),
+    pagination,
   };
 }
 
-async function getEpisodeServers(slug: string, number: string, options?: { signal?: AbortSignal }): Promise<VideoServer[]> {
-  const { ok, status, body: html } = await fetchWithSession(`/ver/${slug}/${number}`, options ?? {});
-  if (!ok) throw new SourceError(`HTTP Error: ${status}`, "NETWORK_ERROR");
-  // Challenges can arrive as HTTP 200; without this the parse below reports
-  // "No Delta servers" and the real cause hides behind an UNKNOWN error
-  if (isChallengeHtml(html)) throw new SourceError("Challenge page — session invalid", "AUTH_ERROR");
+export interface RawSearchItem {
+  id: string;
+  title: string;
+  slug: string;
+  categoryName: string | null;
+}
 
-  const scripts = html.matchAll(/<script[^>]*>(.*?)<\/script>/gs);
-  for (const match of scripts) {
-    const text = match[1]!;
-    if (!text.includes("self.__next_f.push")) continue;
+// Raw search payload; the memory and storage caches both come from this one
+// route call per query
+async function searchRaw(query: string, options?: { signal?: AbortSignal }): Promise<RawSearchItem[]> {
+  const { root, notFound } = await readNode(`/catalogo?search=${encodeURIComponent(query)}`, options);
+  if (notFound || root == null) throw new SourceError(`HTTP Error: 404`, "NETWORK_ERROR");
+  const { items } = parseCatalog(root);
+  return items;
+}
 
-    const p = htmlParser.parseRscPayload(text);
-    if (!p || !p.includes('"players":')) continue;
+async function getDetails(slug: string, options?: { signal?: AbortSignal }): Promise<AnimeDetail | null> {
+  const { root, notFound } = await readNode(`/media/${encodeURIComponent(slug)}`, options);
+  if (notFound || root == null) return null;
+  return parseDetail(root, slug);
+}
 
-    const j = extractJson(p, '"players":', "[", "]");
-    if (!j) continue;
-
-    try {
-      const players = JSON.parse(j);
-      const servers: VideoServer[] = [];
-
-      for (const player of players) {
-        // Delta and Epsilon share the Byse bridge shape; other servers stay out
-        // until their bridge is understood
-        if (player.server_name !== "Delta" && player.server_name !== "Epsilon") continue;
-
-        servers.push({
-          id: String(player.id),
-          title: player.server_name,
-          url: player.bridge_url,
-          language: LANGUAGE_MAP[player.language] ?? player.language,
-        });
-      }
-
-      return servers;
-    } catch (e: unknown) {
-      logger.warn("fetch", `JSON parse failed for ${slug} ep ${number}`, e);
-    }
+async function getEpisodeServers(
+  slug: string,
+  number: string,
+  options?: { signal?: AbortSignal },
+): Promise<VideoServer[]> {
+  const { root, notFound } = await readNode(`/media/${encodeURIComponent(slug)}/${encodeURIComponent(number)}`, options);
+  if (notFound || root == null) throw new SourceError(`Episode not found: ${slug} ${number}`, "NETWORK_ERROR");
+  const servers = parseEpisodeServers(root);
+  if (servers.length === 0) {
+    throw new SourceError(`No HLS/Byse servers for ${slug} ep ${number}`, "PARSER_ERROR");
   }
-
-  throw new SourceError(`No Delta/Epsilon servers extracted for ${slug} ep ${number}`, "PARSER_ERROR");
+  return servers;
 }
 
 async function resolveStreamUrl(videoUrl: string, options?: { signal?: AbortSignal }): Promise<StreamUrlResult | null> {
-  logger.debug("fetch", `Bridge URL: ${videoUrl.slice(0, 80)}`);
-
-  logger.debug("fetch", "Fetching bridge page via fetchWithSession");
-  const { ok, status, body: html } = await fetchWithSession(videoUrl, options ?? {});
-  if (!ok) throw new SourceError(`HTTP Error: ${status}`, "VIDEO_ERROR");
-  const m = html.match(/<iframe[^>]*src="([^"]+)"[^>]*>/);
-  if (!m) throw new SourceError("No iframe in bridge page", "PARSER_ERROR");
-  const iframeUrl = m[1]!;
-
-  logger.debug("fetch", `Iframe URL: ${iframeUrl.slice(0, 100)}`);
-
-  if (iframeUrl.includes("/e/")) {
-    logger.debug("fetch", "/e/ detected, calling extractBest...");
-    const session = await sessionManager.getSession();
-    const result = await extractBest(iframeUrl, {
-      signal: options?.signal,
-      userAgent: session?.userAgent,
-    });
-    if (result) {
-      logger.debug("fetch", `extractBest OK: ${result.url.slice(0, 80)}`);
-      return result;
-    }
-  }
-
-  return { url: iframeUrl };
+  logger.debug("fetch", `Embed URL: ${videoUrl.slice(0, 80)}`);
+  return extractBest(videoUrl, options);
 }
 
 export const source = {
