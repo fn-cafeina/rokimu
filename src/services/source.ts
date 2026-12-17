@@ -23,13 +23,13 @@ interface JsonResponse {
  * so the caller keeps site URLs ("/catalogo?genre=x") and the loop rewrites
  * the path before the slash suffix.
  */
-function dataPath(path: string): string {
+export function dataPath(path: string): string {
   const [route, query = ""] = path.split("?");
   const clean = (route ?? "").replace(/\/+$/, "");
   return query === "" ? `${clean}/__data.json` : `${clean}/__data.json?${query}`;
 }
 
-async function fetchJson(path: string, options: RequestInit = {}): Promise<JsonResponse> {
+export async function fetchJson(path: string, options: RequestInit = {}): Promise<JsonResponse> {
   const url = path.startsWith("http") ? path : `${SOURCE_CONFIG.baseUrl}${dataPath(path)}`;
   const headers = { Accept: "application/json", "User-Agent": currentUserAgent(), ...options.headers };
 
