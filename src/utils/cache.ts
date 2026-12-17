@@ -5,6 +5,7 @@ import { logger } from "./logger";
 import { isAuthError, isCancelled, CancelledError, SourceError } from "./errors";
 import { source } from "@/services/source";
 import { ANIME_SNAPSHOT_PREFIX } from "./animeSnapshot";
+import { CacheIndex } from "./cacheRules";
 
 /**
  * Read-through cache with one contract: return the payload, or throw.
@@ -71,7 +72,7 @@ export async function loadCached<T>(
       const serialized = JSON.stringify(entry);
       if (serialized.length <= LIMITS.CACHE_MAX_ENTRY_SIZE) {
         await storage.setRaw(cacheKey, serialized);
-        remember(cacheKey, entry.expiration);
+        cacheIndex.remember(cacheKey, entry.expiration);
         if (cacheKey.startsWith(`${CACHE_PREFIXES.SEARCH}_`)) void pruneSearchCache();
       } else {
         logger.warn("cache", `Entry "${cacheKey}" too large (${(serialized.length / 1024).toFixed(1)}KB), skipping`);
@@ -99,12 +100,8 @@ export async function purgeSourceCache(): Promise<void> {
   const keys = (await storage.getAllKeys()).filter(
     (key) => isCacheKey(key) || key.startsWith(ANIME_SNAPSHOT_PREFIX),
   );
-  await Promise.all(keys.map(async (key) => {
-    await storage.remove(key);
-    forget(key);
-  }));
-  expirations.clear();
-  indexLoaded = false;
+  await Promise.all(keys.map((key) => storage.remove(key)));
+  await cacheIndex.clear();
   await storage.set(SOURCE_VERSION_KEY, SOURCE_VERSION);
   logger.info("cache", `Purged ${keys.length} entries for source ${SOURCE_VERSION}`);
 }
@@ -121,11 +118,11 @@ export async function pruneExpiredCache(): Promise<void> {
       const expiration = await expirationOf(key);
       if (expiration != null && expiration < now) {
         await storage.remove(key);
-        forget(key);
+        cacheIndex.forget(key);
       }
     }),
   );
-  persistExpirations();
+  await cacheIndex.persist();
 }
 
 /**
@@ -146,7 +143,7 @@ async function pruneSearchCache(): Promise<void> {
     const expiration = (await expirationOf(key)) ?? 0;
     if (expiration <= now) {
       await storage.remove(key);
-      forget(key);
+      cacheIndex.forget(key);
     } else {
       live.push({ key, expiration });
     }
@@ -157,9 +154,9 @@ async function pruneSearchCache(): Promise<void> {
   const excess = live.length - SEARCH_CACHE_ENTRIES;
   for (const { key } of live.slice(0, Math.max(0, excess))) {
     await storage.remove(key);
-    forget(key);
+    cacheIndex.forget(key);
   }
-  persistExpirations();
+  await cacheIndex.persist();
 }
 
 /**
@@ -171,52 +168,21 @@ function isCacheKey(key: string): boolean {
   return Object.values(CACHE_PREFIXES).some((prefix) => key === prefix || key.startsWith(`${prefix}_`));
 }
 
-/**
- * key → expiration, kept next to the entries. A sweep that had to parse every
- * payload to read its date spent the boot budget on JSON, up to the 6MB cap.
- */
 const CACHE_INDEX_KEY = "cache_index";
-const expirations = new Map<string, number>();
-let indexLoaded = false;
-// One write at a time: the index is rewritten whole, so two in flight race
-let indexWrite: Promise<void> = Promise.resolve();
-
-async function loadExpirations(): Promise<void> {
-  if (indexLoaded) return;
-  indexLoaded = true;
-  const stored = await storage.get<Record<string, number>>(CACHE_INDEX_KEY);
-  if (stored == null) return;
-  for (const [key, value] of Object.entries(stored)) {
-    // Values written by this session are newer than anything on disk
-    if (typeof value === "number" && !expirations.has(key)) expirations.set(key, value);
-  }
-}
-
-function persistExpirations(): void {
-  const snapshot = JSON.stringify(Object.fromEntries(expirations));
-  indexWrite = indexWrite.then(() => storage.setRaw(CACHE_INDEX_KEY, snapshot)).catch(() => {});
-}
-
-function remember(key: string, expiration: number): void {
-  loadExpirations().catch(() => {});
-  expirations.set(key, expiration);
-  persistExpirations();
-}
-
-function forget(key: string): void {
-  if (!expirations.delete(key)) return;
-  persistExpirations();
-}
+const cacheIndex = new CacheIndex({
+  read: () => storage.get<Record<string, number>>(CACHE_INDEX_KEY),
+  write: (raw) => storage.setRaw(CACHE_INDEX_KEY, raw),
+});
 
 /** The known expiration, or the one the entry still carries from an older build. */
 async function expirationOf(key: string): Promise<number | null> {
-  await loadExpirations();
-  const known = expirations.get(key);
+  await cacheIndex.load();
+  const known = cacheIndex.get(key);
   if (known != null) return known;
   const entry = await storage.get<{ expiration?: unknown }>(key);
   if (typeof entry?.expiration !== "number") return null;
   // Learned values land on disk once the sweep ends, not per key
-  expirations.set(key, entry.expiration);
+  cacheIndex.learn(key, entry.expiration);
   return entry.expiration;
 }
 
@@ -234,14 +200,14 @@ async function getCachedStream(server: { url: string; id: string }): Promise<Str
 function setCachedStream(server: { url: string; id: string }, result: StreamUrlResult): Promise<void> {
   const key = streamCacheKey(server);
   const expiration = Date.now() + CACHE_TTL.STREAM;
-  remember(key, expiration);
+  cacheIndex.remember(key, expiration);
   return storage.set(key, { payload: result, expiration });
 }
 
 /** A stream that failed at the video layer is dead: drop it so the next attempt resolves fresh */
 export function invalidateCachedStream(server: { url: string; id: string }): Promise<void> {
   const key = streamCacheKey(server);
-  forget(key);
+  cacheIndex.forget(key);
   return storage.remove(key);
 }
 
