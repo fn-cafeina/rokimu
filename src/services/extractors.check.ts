@@ -1,5 +1,6 @@
 import { gcm } from "@noble/ciphers/aes.js";
 import { byseHash, decrypt, extractZilla, powSolve, selectKeyParts } from "./extractors";
+import { currentUserAgent } from "@/services/userAgent";
 
 function leadingZeroBitsOf(digest: Uint32Array): number {
   let bits = 0;
@@ -116,7 +117,13 @@ assertEqual(await powSolve("anything", 0), "0", "powSolve: zero difficulty");
   );
   assertEqual(
     result.headers,
-    { "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin" },
+    {
+      "Sec-Fetch-Dest": "empty",
+      "Sec-Fetch-Mode": "cors",
+      "Sec-Fetch-Site": "same-origin",
+      "User-Agent": currentUserAgent(),
+      Referer: "https://animeav1.com/",
+    },
     "extractZilla: segment headers",
   );
 }

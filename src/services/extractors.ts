@@ -2,7 +2,8 @@ import { gcm } from "@noble/ciphers/aes.js";
 import { bytesToUtf8 } from "@noble/ciphers/utils.js";
 import { SourceError, isCancelled } from "@/utils/errors";
 import { withTimeout } from "@/utils/withTimeout";
-import { USER_AGENT, ZILLA_SEGMENT_HEADERS } from "@/config/source";
+import { currentUserAgent } from "@/services/userAgent";
+import { ZILLA_FETCH_METADATA, SOURCE_REFERER } from "@/config/source";
 
 interface PlaybackData {
   algorithm: string;
@@ -24,6 +25,7 @@ interface DecryptedData {
 interface StreamResult {
   url: string;
   headers: Record<string, string>;
+  contentType?: "hls";
 }
 
 function selectIndexes(version: string): [number, number] | null {
@@ -97,17 +99,20 @@ function mix(state: Uint32Array): void {
   state[1] = rotl(state[1] ^ state[2], 7);
 }
 
-/** 256-bit custom hash over raw bytes; the digest lands as 8 big-endian words */
-export function byseHash(input: string): Uint32Array {
-  const state = new Uint32Array([1779033703, 3144134277, 1013904242, 2773480762]);
-  for (let i = 0; i < input.length; i++) {
-    state[0] = state[0] + (input.charCodeAt(i) & 255) >>> 0;
+/**
+ * 256-bit custom hash over the first `len` bytes of `buf`. Every buffer is
+ * reused across attempts: this loop is the captcha's hot path and Hermes runs
+ * it interpreted, so the attempt loop must allocate nothing.
+ */
+function digestInto(buf: Uint8Array, len: number, state: Uint32Array, table: Uint32Array, digest: Uint32Array): void {
+  state[0] = 1779033703; state[1] = 3144134277; state[2] = 1013904242; state[3] = 2773480762;
+  for (let i = 0; i < len; i++) {
+    state[0] = state[0] + buf[i] >>> 0;
     state[0] = rotl(state[0], 7);
     mix(state);
   }
   for (let i = 0; i < 8; i++) mix(state);
 
-  const table = new Uint32Array(TABLE_SIZE);
   for (let i = 0; i < TABLE_SIZE; i++) {
     mix(state);
     table[i] = (state[0] ^ state[2]) >>> 0;
@@ -124,7 +129,6 @@ export function byseHash(input: string): Uint32Array {
     }
   }
 
-  const digest = new Uint32Array(8);
   const chunk = TABLE_SIZE / 8;
   for (let i = 0; i < 8; i++) {
     mix(state);
@@ -138,6 +142,15 @@ export function byseHash(input: string): Uint32Array {
     }
     digest[i] = (acc ^ state[2]) >>> 0;
   }
+}
+
+/** 256-bit custom hash over a string; the digest lands as 8 big-endian words */
+export function byseHash(input: string): Uint32Array {
+  const buf = new Uint8Array(input.length);
+  for (let i = 0; i < input.length; i++) buf[i] = input.charCodeAt(i) & 255;
+  const table = new Uint32Array(TABLE_SIZE);
+  const digest = new Uint32Array(8);
+  digestInto(buf, input.length, new Uint32Array(4), table, digest);
   return digest;
 }
 
@@ -154,19 +167,45 @@ function leadingZeroBits(digest: Uint32Array): number {
   return bits;
 }
 
+// The nonce is at most 32 hex chars; the ':' plus up to 10 digits fit behind it
+const POW_BUF_SIZE = 64;
+const POW_BATCH = 2048;
+
 /**
  * The captcha gate: find the counter whose `"<nonce>:<counter>"` digest has
- * `difficulty` leading zero bits. 16 bits resolves in seconds; the deadline
- * keeps a wedged CPU from holding a resolution forever.
+ * `difficulty` leading zero bits. One reusable buffer carries every attempt:
+ * the prefix is written once and only the counter digits change, so the hot
+ * loop allocates nothing. The deadline keeps a slow CPU from holding a
+ * resolution forever.
  */
-export async function powSolve(nonce: string, difficulty: number, deadlineMs = 20_000): Promise<string | null> {
+export async function powSolve(nonce: string, difficulty: number, deadlineMs = 45_000): Promise<string | null> {
   if (difficulty <= 0) return "0";
-  const prefix = `${nonce}:`;
+  const buf = new Uint8Array(POW_BUF_SIZE);
+  const nonceLen = Math.min(nonce.length, POW_BUF_SIZE - 12);
+  for (let i = 0; i < nonceLen; i++) buf[i] = nonce.charCodeAt(i) & 255;
+  buf[nonceLen] = 58; // ':'
+  const state = new Uint32Array(4);
+  const table = new Uint32Array(TABLE_SIZE);
+  const digest = new Uint32Array(8);
   const startedAt = Date.now();
   let counter = 0;
   for (;;) {
-    for (let i = 0; i < 1024; i++) {
-      if (leadingZeroBits(byseHash(prefix + counter)) >= difficulty) return String(counter);
+    for (let i = 0; i < POW_BATCH; i++) {
+      // Decimal digits, least significant first, then reversed in place:
+      // the digest walks the string in the order the site prints it
+      let rest = counter;
+      let end = nonceLen + 1;
+      do {
+        buf[end++] = 48 + rest % 10;
+        rest = (rest / 10) | 0;
+      } while (rest > 0);
+      for (let a = nonceLen + 1, b = end - 1; a < b; a++, b--) {
+        const digit = buf[a];
+        buf[a] = buf[b];
+        buf[b] = digit;
+      }
+      digestInto(buf, end, state, table, digest);
+      if (leadingZeroBits(digest) >= difficulty) return String(counter);
       counter++;
     }
     if (Date.now() - startedAt > deadlineMs) return null;
@@ -227,14 +266,24 @@ export function extractZilla(iframeUrl: string): StreamResult {
   // A play URL is always /play/<hash>: anything else cannot map to a playlist
   if (segments.length < 2) throw new SourceError("URL de Zilla ilegible", "PARSER_ERROR");
   const hash = segments[segments.length - 1] ?? "";
-  return { url: `https://player.zilla-networks.com/m3u8/${hash}`, headers: { ...ZILLA_SEGMENT_HEADERS } };
+  // The playlist path carries no .m3u8 extension, so the player needs the
+  // content type spelled out or it sniffs the body as progressive media
+  return {
+    url: `https://player.zilla-networks.com/m3u8/${hash}`,
+    headers: { ...ZILLA_FETCH_METADATA, "User-Agent": currentUserAgent(), Referer: SOURCE_REFERER },
+    contentType: "hls",
+  };
 }
 
 // The attestation body accepts placeholder values: the gate is the proof of
 // work, not the fingerprint itself.
 const FINGERPRINT = { token: "x", viewer_id: "y", device_id: "z", confidence: 0.9 };
 
-const JSON_HEADERS = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": USER_AGENT };
+const jsonHeaders = (ua: string): Record<string, string> => ({
+  "Content-Type": "application/json",
+  Accept: "application/json",
+  "User-Agent": ua,
+});
 
 /**
  * Byse embed: a proof-of-work captcha buys a 30-minute token, the playback
@@ -247,11 +296,13 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
   const code = u.pathname.split("/").filter(Boolean).pop();
   if (code == null || code === "") throw new SourceError("URL de Byse ilegible", "PARSER_ERROR");
   const api = (operation: string) => `${u.origin}/api/videos/${encodeURIComponent(code)}/${operation}`;
+  const ua = options?.userAgent ?? currentUserAgent();
+  const headers = jsonHeaders(ua);
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const captchaRes = await embedFetch(
       api("captcha"),
-      { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({}) },
+      { method: "POST", headers, body: JSON.stringify({}) },
       options?.signal,
       "Byse captcha",
     );
@@ -266,7 +317,7 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
 
     const verifyRes = await embedFetch(
       api("captcha/verify"),
-      { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ pow_token: powToken, solution, fingerprint: FINGERPRINT }) },
+      { method: "POST", headers, body: JSON.stringify({ pow_token: powToken, solution, fingerprint: FINGERPRINT }) },
       options?.signal,
       "Byse verify",
     );
@@ -280,7 +331,7 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
       api("playback"),
       {
         method: "POST",
-        headers: { ...JSON_HEADERS, "X-Captcha-Token": captchaToken },
+        headers: { ...headers, "X-Captcha-Token": captchaToken },
         body: JSON.stringify({ fingerprint: FINGERPRINT }),
       },
       options?.signal,
@@ -302,7 +353,6 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
     }
     if (decrypted.sources.length === 0) throw new SourceError("No sources in decrypted Byse data", "PARSER_ERROR");
 
-    const ua = options?.userAgent ?? USER_AGENT;
     const allStreams: { quality: string; url: string }[] = [];
     for (const src of decrypted.sources) {
       const su = src.url ?? src.file;
@@ -319,7 +369,7 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
     const best = bestStream(allStreams);
     if (!best) throw new SourceError("No master variant in Byse sources", "PARSER_ERROR");
 
-    return { url: best.url, headers: { "User-Agent": ua, Accept: "*/*" } };
+    return { url: best.url, headers: { "User-Agent": ua, Accept: "*/*" }, contentType: "hls" };
   }
 
   throw new SourceError("Byse playback rechazado tras el captcha", "VIDEO_ERROR");
