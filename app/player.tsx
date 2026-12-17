@@ -2,7 +2,6 @@ import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { NEXT_EPISODE_COUNTDOWN_SECONDS } from "@/config/player";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PlayerControls } from "@/components/player/PlayerControls";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
 import { orderEpisodes } from "@/hooks/episodePagination";
 import { WATCHED_THRESHOLD } from "@/hooks/episodeProgress";
 import { useAnimeDetail } from "@/hooks/useAnimeDetail";
@@ -17,7 +16,7 @@ import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useLocalSearchParams, router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function PlayerContent() {
@@ -33,8 +32,7 @@ function PlayerContent() {
   const clearStream = usePlayerStore((s) => s.reset);
   const streamUrl = stream.data?.url ?? null;
   const streamHeaders = stream.data?.headers ?? null;
-  const resolveStream = usePlayerStore((s) => s.resolveStream);
-  const serversState = usePlayerStore((s) => s.servers);
+  const streamContentType = stream.data?.contentType ?? "auto";
   const addToHistory = useHistoryStore((s) => s.addToHistory);
   const { anime } = useAnimeDetail(slug);
   const { isInternetReachable: networkOk } = useNetworkStatus();
@@ -165,7 +163,7 @@ function PlayerContent() {
       if (loadedUrlRef.current !== streamUrl) {
         loadedUrlRef.current = streamUrl;
         // eslint-disable-next-line react-hooks/immutability -- expo-video player is a native imperative handle; loading media mutates it by design
-        await player.replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined });
+        await player.replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined, contentType: streamContentType });
         if (cancelled) return;
       }
       const seekKey = `${slug}_${streamEpNumber}`;
@@ -182,7 +180,7 @@ function PlayerContent() {
     };
     void run();
     return () => { cancelled = true; };
-  }, [streamUrl, streamHeaders, player, slug, streamEpNumber, stream.status]);
+  }, [streamUrl, streamHeaders, streamContentType, player, slug, streamEpNumber, stream.status]);
 
   // A failure must stop the media the player still holds and force the next
   // attempt to reload: skipping the replace would leave ExoPlayer on a
@@ -262,7 +260,7 @@ function PlayerContent() {
       if (streamUrl != null && errorReloadRef.current !== streamUrl) {
         errorReloadRef.current = streamUrl;
         void player
-          .replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined })
+          .replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined, contentType: streamContentType })
           .then(() => player.play())
           .catch(() => fail(error?.message));
         return;
@@ -270,7 +268,7 @@ function PlayerContent() {
       fail(error?.message);
     });
     return () => { sub.remove(); };
-  }, [player, streamUrl, streamHeaders]);
+  }, [player, streamUrl, streamHeaders, streamContentType]);
 
   useEffect(() => {
     const sub = player.addListener("playToEnd", () => {
@@ -293,11 +291,9 @@ function PlayerContent() {
   }, [currentEpNumber]);
 
   // A failed stream resolution is a real failure: show it honestly with a
-  // retry that re-runs the full servers + stream path, plus a hand-picked
-  // server for the cases the ladder could not settle
+  // retry that re-runs the full servers + stream path
   if (stream.status === "error") {
     const retryNumber = currentEpNumber || number;
-    const alternatives = serversState.dataKey === `${slug}_${retryNumber}` ? serversState.data ?? [] : [];
     return (
       <View className="flex-1 bg-black">
         <ErrorState
@@ -306,22 +302,6 @@ function PlayerContent() {
             if (retryNumber) void resolveAndPlay(slug, { number: retryNumber });
           }}
         />
-        {alternatives.length > 0 && retryNumber !== "" && (
-          <View className="px-5 pb-8">
-            <Text className="mb-2 text-xs text-neutral-500">Probar otro servidor</Text>
-            <View className="flex-row flex-wrap gap-2">
-              {alternatives.map((s) => (
-                <AnimatedPressable
-                  key={s.id}
-                  className="rounded-lg bg-white/10 px-4 py-2"
-                  onPress={() => void resolveStream(s, { slug, number: retryNumber })}
-                >
-                  <Text className="text-xs text-neutral-200">{s.title} · {s.language}</Text>
-                </AnimatedPressable>
-              ))}
-            </View>
-          </View>
-        )}
       </View>
     );
   }
