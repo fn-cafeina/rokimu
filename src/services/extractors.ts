@@ -178,8 +178,14 @@ const POW_BATCH = 2048;
  * loop allocates nothing. The deadline keeps a slow CPU from holding a
  * resolution forever.
  */
-export async function powSolve(nonce: string, difficulty: number, deadlineMs = 45_000): Promise<string | null> {
+export async function powSolve(
+  nonce: string,
+  difficulty: number,
+  deadlineMs = 45_000,
+  signal?: AbortSignal,
+): Promise<string | null> {
   if (difficulty <= 0) return "0";
+  if (signal?.aborted) return null;
   const buf = new Uint8Array(POW_BUF_SIZE);
   const nonceLen = Math.min(nonce.length, POW_BUF_SIZE - 12);
   for (let i = 0; i < nonceLen; i++) buf[i] = nonce.charCodeAt(i) & 255;
@@ -208,7 +214,7 @@ export async function powSolve(nonce: string, difficulty: number, deadlineMs = 4
       if (leadingZeroBits(digest) >= difficulty) return String(counter);
       counter++;
     }
-    if (Date.now() - startedAt > deadlineMs) return null;
+    if (signal?.aborted || Date.now() - startedAt > deadlineMs) return null;
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
@@ -312,8 +318,15 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
     const powToken = typeof captcha["pow_token"] === "string" ? captcha["pow_token"] : "";
     if (nonce === "" || powToken === "") throw new SourceError("Byse captcha incompleto", "PARSER_ERROR");
 
-    const solution = await powSolve(nonce, difficulty);
-    if (solution == null) throw new SourceError("Byse captcha sin solución a tiempo", "TIMEOUT");
+    const solution = await powSolve(nonce, difficulty, undefined, options?.signal);
+    if (solution == null) {
+      if (options?.signal?.aborted) {
+        const cancelled = new Error("Request cancelled");
+        cancelled.name = "AbortError";
+        throw cancelled;
+      }
+      throw new SourceError("Byse captcha sin solución a tiempo", "TIMEOUT");
+    }
 
     const verifyRes = await embedFetch(
       api("captcha/verify"),

@@ -106,6 +106,20 @@ assertEqual(await powSolve("01036ee692a70b96cbfbbcab7e503c5d", 16, 60_000), "126
 // Zero difficulty answers immediately
 assertEqual(await powSolve("anything", 0), "0", "powSolve: zero difficulty");
 
+// An aborted caller stops the solver instead of hashing until the deadline
+{
+  const already = new AbortController();
+  already.abort();
+  assertEqual(await powSolve("abc", 20, 60_000, already.signal), null, "powSolve: pre-aborted signal");
+
+  const midRun = new AbortController();
+  setTimeout(() => midRun.abort(), 50);
+  const startedAt = Date.now();
+  const result = await powSolve("abc", 32, 60_000, midRun.signal);
+  assertEqual(result, null, "powSolve: abort mid-run");
+  assertEqual(Date.now() - startedAt < 5_000, true, "powSolve: abort stops within a batch");
+}
+
 // --- extractZilla ---
 
 {
