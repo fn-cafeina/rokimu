@@ -1,6 +1,6 @@
 import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
 import { AnimeDetailsHeader } from "@/components/anime/AnimeDetailsHeader";
-import { AnimeEpisodeModal } from "@/components/anime/AnimeEpisodeModal";
+import { EpisodeSheetModal } from "@/components/anime/AnimeEpisodeModal";
 import { EpisodeRangeSelector } from "@/components/anime/EpisodeRangeSelector";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -66,8 +66,8 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
   const { slug } = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const {
-    anime, view, isRefreshing, error, rows, serverLoading, serverError, serverOffline, retryServers, toggleEpisodeOrder,
-    isExpanded, setIsExpanded, selectedEpisode, setSelectedEpisode,
+    anime, view, isRefreshing, error, playServer, playSaved, servers, serverLoading, serverError, serverOffline, retryServers, toggleEpisodeOrder,
+    isExpanded, setIsExpanded, selectedEpisode, closeModal,
     activeRangeIdx, setActiveRangeIdx, isRestoring,
     ranges, visibleEpisodes, isAscending, handleEpisodePress, handleDownloadPress, refresh,
   } = useAnimeDetailScreen(slug as string);
@@ -158,15 +158,19 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                 </View>
               </ScrollView>
 
-              <AnimeEpisodeModal
-                visible={!!selectedEpisode}
-                onClose={() => setSelectedEpisode(null)}
-                title={`Episodio ${selectedEpisode?.number ?? ""}`}
-                rows={rows}
+              <EpisodeSheetModal
+                slug={slug as string}
+                episode={selectedEpisode}
+                animeTitle={anime?.title ?? ""}
+                animeImage={anime?.image ?? ""}
+                servers={servers}
                 isLoading={serverLoading}
                 error={serverError}
                 isOffline={serverOffline}
                 onRetry={retryServers}
+                onPlayServer={playServer}
+                onPlaySaved={playSaved}
+                onClose={closeModal}
               />
             </View>
         </Animated.View>

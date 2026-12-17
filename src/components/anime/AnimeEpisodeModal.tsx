@@ -1,8 +1,16 @@
 import { Feather } from "@expo/vector-icons";
-import React from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useMemo } from "react";
+import { Alert, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { AppError, EpisodeSheetRow } from "@/types";
+import type { AppError, Episode, EpisodeSheetRow, VideoServer } from "@/types";
+import {
+  downloadKey,
+  entriesForEpisode,
+  useDownloadsStore,
+  type DownloadEntry,
+} from "@/stores/downloadsStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { orderServers } from "@/utils/serverOrder";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -125,3 +133,145 @@ export const AnimeEpisodeModal = ({
 };
 
 AnimeEpisodeModal.displayName = "AnimeEpisodeModal";
+
+interface EpisodeSheetModalProps {
+  slug: string;
+  episode: Episode | null;
+  animeTitle: string;
+  animeImage: string;
+  servers: VideoServer[];
+  isLoading: boolean;
+  error?: AppError | null;
+  isOffline?: boolean;
+  onRetry?: () => void;
+  onPlayServer: (server: VideoServer, episode: Episode) => void;
+  onPlaySaved: (episode: Episode, entry: DownloadEntry) => void;
+  onClose: () => void;
+}
+
+/**
+ * Subscribes to the download entries itself: a segment tick repaints this sheet
+ * and its rows, never the detail screen behind it.
+ */
+export const EpisodeSheetModal = ({
+  slug, episode, animeTitle, animeImage, servers, isLoading, error, isOffline, onRetry, onPlayServer, onPlaySaved, onClose,
+}: EpisodeSheetModalProps) => {
+  const entries = useDownloadsStore((s) => s.entries);
+  const enqueue = useDownloadsStore((s) => s.enqueue);
+  const cancel = useDownloadsStore((s) => s.cancel);
+  const remove = useDownloadsStore((s) => s.remove);
+  const preferredServer = useSettingsStore((s) => s.preferredServer);
+
+  // One row per language: saved copies, work in flight, then the network
+  const rows = useMemo<EpisodeSheetRow[]>(() => {
+    if (episode == null) return [];
+    const ep = episode;
+
+    const claimed = new Set<string>();
+    const out: EpisodeSheetRow[] = [];
+    const downloadInput = (language: string | null) => ({
+      slug,
+      number: ep.number,
+      title: animeTitle,
+      image: animeImage,
+      language,
+    });
+
+    for (const entry of entriesForEpisode(entries, slug, ep.number)) {
+      const language = entry.language ?? "Descargado";
+      if (entry.language != null) claimed.add(entry.language);
+
+      if (entry.status === "done" && entry.playlistUri != null) {
+        out.push({
+          key: `saved-${language}`,
+          language,
+          hint: "Descargado",
+          icon: "trash",
+          onSelect: () => {
+            onPlaySaved(ep, entry);
+            onClose();
+          },
+          onAction: () =>
+            Alert.alert(
+              `Eliminar ${language}`,
+              `Se borrará la descarga del episodio ${ep.number}.`,
+              [
+                { text: "Cancelar", style: "cancel" },
+                {
+                  text: "Eliminar",
+                  style: "destructive",
+                  onPress: () => void remove(downloadKey(slug, ep.number, entry.language)),
+                },
+              ],
+            ),
+        });
+        continue;
+      }
+
+      if (entry.status === "downloading" || entry.status === "queued") {
+        const percent =
+          entry.segmentsTotal > 0
+            ? `${Math.round((entry.segmentsDone / entry.segmentsTotal) * 100)}%`
+            : "0%";
+        out.push({
+          key: `pending-${language}`,
+          language,
+          hint: entry.status === "queued" ? "En cola" : percent,
+          icon: "stop",
+          onSelect: () => undefined,
+          onAction: () => cancel(downloadKey(slug, ep.number, entry.language)),
+        });
+        continue;
+      }
+
+      if (entry.status === "error") {
+        out.push({
+          key: `error-${language}`,
+          language,
+          hint: "Error",
+          icon: "download",
+          onSelect: () => undefined,
+          onAction: () => enqueue(downloadInput(entry.language)),
+        });
+      }
+    }
+
+    // The sheet lists one server per language, in play order: the user's
+    // preferred server first, site order after. A second server of the same
+    // language would just duplicate the row.
+    const listed = new Set<string>();
+    for (const server of orderServers(servers, preferredServer)) {
+      const language = server.language ?? "Desconocido";
+      if (claimed.has(language) || listed.has(language)) continue;
+      listed.add(language);
+      out.push({
+        key: `server-${server.id}`,
+        language,
+        hint: "Sin descargar",
+        icon: "download",
+        onSelect: () => {
+          onPlayServer(server, ep);
+          onClose();
+        },
+        onAction: () => enqueue(downloadInput(server.language)),
+      });
+    }
+
+    return out;
+  }, [entries, servers, episode, preferredServer, slug, animeTitle, animeImage, onPlayServer, onPlaySaved, onClose, enqueue, cancel, remove]);
+
+  return (
+    <AnimeEpisodeModal
+      visible={episode != null}
+      onClose={onClose}
+      title={`Episodio ${episode?.number ?? ""}`}
+      rows={rows}
+      isLoading={isLoading}
+      error={error}
+      isOffline={isOffline}
+      onRetry={onRetry}
+    />
+  );
+};
+
+EpisodeSheetModal.displayName = "EpisodeSheetModal";
