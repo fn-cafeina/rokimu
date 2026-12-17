@@ -1,7 +1,6 @@
 import { logger } from "./logger";
 import { isAuthError, toAppError } from "./errors";
 import { TIMEOUTS } from "@/config/cache";
-import { refreshSession } from "@/services/session";
 
 // Full-jitter exponential backoff (AWS-style): random within [floor, min(max, base * 2^attempt))
 // Floor keeps ladder retries off a closed gate on slow networks instead of hammering it instantly
@@ -20,7 +19,7 @@ interface WithAuthRetryOptions {
   maxRetries?: number;
   /** Tag for logs; errors propagate to the caller regardless */
   tag: string;
-  /** Session refresh; overridable so the ladder can be exercised without a WebView */
+  /** Optional hook kept for callers that need to react before the retry */
   refresh?: () => Promise<void>;
 }
 
@@ -35,7 +34,7 @@ export async function withAuthRetry<T>(
   options: WithAuthRetryOptions,
 ): Promise<T> {
   const { signal, isAborted, maxRetries = 1, tag } = options;
-  const refresh = options.refresh ?? refreshSession;
+  const refresh = options.refresh ?? (async () => {});
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -57,11 +56,11 @@ export async function withAuthRetry<T>(
         logger.warn(tag, `Settled ${toAppError(error).type} in ${elapsedMs}ms (attempt ${attempt})`, error);
         throw error;
       }
-      logger.info(tag, `Auth error, refreshing session and retrying (${attempt + 1}/${maxRetries})...`);
+      logger.info(tag, `Origin refused, retrying (${attempt + 1}/${maxRetries})...`);
       try {
         await refresh();
       } catch (refreshError) {
-        logger.warn(tag, "Session refresh threw, next attempt decides", refreshError);
+        logger.warn(tag, "Pre-retry hook threw, next attempt decides", refreshError);
       }
       await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
     }

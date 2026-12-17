@@ -1,7 +1,6 @@
 import "../global.css";
 import { UpdateModal } from "@/components/app/UpdateModal";
 import { FilterSheet } from "@/components/search/FilterSheet";
-import { WebViewWorker } from "@/components/app/WebViewWorker";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { bootApp } from "@/services/boot";
 import { isPlayerActive, resetToPortrait } from "@/services/playerUI";
@@ -83,7 +82,6 @@ function RootInner() {
             JS lock on every focus */}
         <Stack.Screen name="player" options={{ headerShown: false, animation: "fade_from_bottom", statusBarHidden: true, orientation: "landscape" }} />
       </Stack>
-      <WebViewWorker />
       <UpdateModal />
       <FilterSheet />
     </View>

@@ -7,9 +7,8 @@ import { isWorthKeepingOffline } from "@/hooks/useAnimeSnapshot";
 import { prunePersistedRanges } from "@/hooks/usePersistedRange";
 import { resetToPortrait } from "@/services/playerUI";
 import { scanDownloadFolders } from "@/services/downloader";
-import { sessionManager } from "@/services/session";
 import { pruneAnimeSnapshots } from "@/utils/animeSnapshot";
-import { pruneExpiredCache } from "@/utils/cache";
+import { purgeSourceCache, pruneExpiredCache } from "@/utils/cache";
 import { logger } from "@/utils/logger";
 import { storage } from "@/utils/storage";
 import type { Anime, HistoryItem } from "@/types";
@@ -36,16 +35,18 @@ function runUpdateCheckWithRetry(attempt = 1): void {
  */
 export async function bootApp(): Promise<void> {
   await resetToPortrait();
+  // A source change leaves cache entries the new parser cannot read: purge
+  // once per version, before anything hydrates from disk
+  await purgeSourceCache();
   // Fire and forget, and late: nothing waits on it (see CACHE_SWEEP_DELAY_MS)
   setTimeout(() => void pruneExpiredCache(), CACHE_SWEEP_DELAY_MS);
-  await sessionManager.initialize();
   // One batch: the slowest read bounds boot, not the sum of two batches
   const [history, saved, order, orderBySlug, preferredServer, updateCheckEnabled, downloads, downloadConcurrency, folders] = await Promise.all([
     storage.get<HistoryItem[]>(HISTORY_KEY),
     storage.get<Anime[]>(SAVED_KEY),
     storage.get<"asc" | "desc">(EPISODE_ORDER_KEY),
     storage.get<Record<string, "asc" | "desc">>(EPISODE_ORDER_BY_SLUG_KEY),
-    storage.get<"Delta" | "Epsilon" | null>(PREFERRED_SERVER_KEY),
+    storage.get<"HLS" | "Byse" | null>(PREFERRED_SERVER_KEY),
     storage.get<boolean>(UPDATE_CHECK_KEY),
     storage.get<DownloadEntry[]>(DOWNLOADS_KEY),
     storage.get<number>(DOWNLOAD_CONCURRENCY_KEY),

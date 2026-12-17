@@ -84,6 +84,31 @@ export async function loadCached<T>(
   return data;
 }
 
+const SOURCE_VERSION_KEY = "source_version";
+// Bump when the parsed payload shape changes shape across sources: the boot
+// purge wipes every cached entry the new parser cannot read
+const SOURCE_VERSION = "animeav1-1";
+
+/**
+ * A source change invalidates every cached payload at once: cards, details,
+ * streams and snapshots were parsed by the old parser. Runs once per version.
+ */
+export async function purgeSourceCache(): Promise<void> {
+  const stored = await storage.get<string>(SOURCE_VERSION_KEY);
+  if (stored === SOURCE_VERSION) return;
+  const keys = (await storage.getAllKeys()).filter(
+    (key) => isCacheKey(key) || key.startsWith(ANIME_SNAPSHOT_PREFIX),
+  );
+  await Promise.all(keys.map(async (key) => {
+    await storage.remove(key);
+    forget(key);
+  }));
+  expirations.clear();
+  indexLoaded = false;
+  await storage.set(SOURCE_VERSION_KEY, SOURCE_VERSION);
+  logger.info("cache", `Purged ${keys.length} entries for source ${SOURCE_VERSION}`);
+}
+
 /**
  * Boot sweep: expired entries are never read again but still count against the
  * 6MB AsyncStorage cap, so drop them before live writes start failing.
