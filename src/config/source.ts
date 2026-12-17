@@ -24,10 +24,12 @@ export const ZILLA_FETCH_METADATA: Record<string, string> = {
   "Sec-Fetch-Site": "same-origin",
 };
 
-// The episode payload groups servers under a language key ("variants").
+// The episode payload groups servers under a language key ("variants"). The
+// site names its dub track DUB, and the dub it carries is the latino one.
 export const LANGUAGE_MAP: Record<string, string> = {
   SUB: "Subtitulado",
   LAT: "Latino",
+  DUB: "Latino",
   CAST: "Castellano",
   ESP: "Castellano",
 };
