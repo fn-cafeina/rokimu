@@ -1,12 +1,11 @@
 import { create } from "zustand";
 import { source, type RawSearchItem } from "@/services/source";
-import { cleanTitle } from "@/services/parsers";
 import { loadCached } from "@/utils/cache";
 import { withAuthRetry } from "@/utils/retry";
 import { ResourceRunner, resourceInitialState, type ResourceState } from "@/utils/resource";
 import { logger } from "@/utils/logger";
 import { CACHE_PREFIXES, CACHE_TTL } from "@/config/cache";
-import { TMDB_IMAGE_BASE } from "@/config/source";
+import { coverUrl } from "@/config/source";
 import type { Anime } from "@/types";
 
 // One cache entry per query.
@@ -44,10 +43,10 @@ function memorySet(key: string, payload: RawSearchItem[]): void {
 
 function toAnime(item: RawSearchItem): Anime {
   return {
-    title: cleanTitle(item.name),
-    image: item.poster ? (item.poster.startsWith("http") ? item.poster : `${TMDB_IMAGE_BASE}${item.poster}`) : "",
+    title: item.title,
+    image: coverUrl(item.id),
     url: item.slug,
-    status: "",
+    status: item.categoryName ?? "",
   };
 }
 

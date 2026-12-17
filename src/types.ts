@@ -58,11 +58,6 @@ export interface HistoryItem {
   timestamp: number;
 }
 
-export interface ISession {
-  cookies: string;
-  userAgent: string;
-}
-
 export interface StreamUrlResult {
   url: string;
   headers?: Record<string, string>;

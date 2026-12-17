@@ -5,7 +5,7 @@ import { SourceError, isCancelled } from "@/utils/errors";
 import { isRetryable, statusOf } from "@/utils/httpError";
 import { backoffDelay, withAuthRetry } from "@/utils/retry";
 import { logger } from "@/utils/logger";
-import { orderServers, segmentConcurrencyFor } from "@/utils/serverOrder";
+import { orderServers } from "@/utils/serverOrder";
 import type { DownloadedFolder, FolderRecord } from "@/utils/downloadQueue";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { source } from "./source";
@@ -438,8 +438,8 @@ export async function downloadEpisode(
   const segmentsTotal = playlist.segments.length + (init != null ? 1 : 0);
   let segmentsDone = init != null ? 1 : 0;
   let bytesDone = init?.bytes ?? 0;
-  // The server decides the pool: its CDN owns the rate limit, not the host name
-  const concurrency = Math.min(segmentConcurrencyFor(server.title), playlist.segments.length);
+  // OkHttp, behind expo-file-system, allows 5 requests per host
+  const concurrency = Math.min(5, playlist.segments.length);
   logger.debug("download", `${target.slug} ep ${target.number}: ${segmentsTotal} segments queued, ${concurrency} workers`);
   onProgress({ segmentsDone, segmentsTotal, bytesDone });
 

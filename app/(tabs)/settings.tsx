@@ -202,7 +202,7 @@ export default function SettingsScreen() {
               <View className="flex-1">
                 <Text className="text-base font-medium text-white">Servidor preferido</Text>
                 <Text className="mt-1 text-xs font-semibold tracking-wide text-neutral-400">
-                  Coral suele ir más rápido
+                  HLS suele ir más rápido
                 </Text>
               </View>
             </View>
@@ -210,8 +210,8 @@ export default function SettingsScreen() {
               {(
                 [
                   { label: "Auto", value: null },
-                  { label: "Coral", value: "Delta" },
-                  { label: "Jade", value: "Epsilon" },
+                  { label: "HLS", value: "HLS" },
+                  { label: "Byse", value: "Byse" },
                 ] as const
               ).map((option) => {
                 const active = preferredServer === option.value;

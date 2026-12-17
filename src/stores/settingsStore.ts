@@ -6,7 +6,7 @@ export const EPISODE_ORDER_KEY = "episode_order";
 export const EPISODE_ORDER_BY_SLUG_KEY = "episode_order_by_slug";
 export const PREFERRED_SERVER_KEY = "preferred_server";
 
-type PreferredServer = "Delta" | "Epsilon" | null;
+type PreferredServer = "HLS" | "Byse" | null;
 type EpisodeOrder = "asc" | "desc";
 
 interface SettingsState {
@@ -37,7 +37,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({
       episodeOrder: isOrder(order) ? order : "asc",
       episodeOrderBySlug: bySlug ?? {},
-      preferredServer: preferredServer === "Delta" || preferredServer === "Epsilon" ? preferredServer : null,
+      preferredServer: preferredServer === "HLS" || preferredServer === "Byse" ? preferredServer : null,
     }),
 
   setEpisodeOrder: async (slug, order) => {
