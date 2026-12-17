@@ -89,7 +89,7 @@ export const AnimeDetailsHeader = memo(
                 <Text
                   className={`text-[11px] font-bold uppercase tracking-wider ${isAiring ? "text-accent" : "text-neutral-400"}`}
                 >
-                  {isAiring ? "En emisión" : "Finalizado"}
+                  {anime?.status}
                 </Text>
               </View>
             )}
