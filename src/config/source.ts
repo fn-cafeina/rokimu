@@ -24,6 +24,13 @@ export const ZILLA_FETCH_METADATA: Record<string, string> = {
   "Sec-Fetch-Site": "same-origin",
 };
 
+// Display names for the two servers the app understands. The stored preference
+// keeps the site's own server ids ("HLS" | "Byse"), so nothing migrates.
+export const SERVER_LABELS: Record<"HLS" | "Byse", string> = {
+  HLS: "Kuro",
+  Byse: "Shiro",
+};
+
 // The episode payload groups servers under a language key ("variants"). The
 // site names its dub track DUB, and the dub it carries is the latino one.
 export const LANGUAGE_MAP: Record<string, string> = {
