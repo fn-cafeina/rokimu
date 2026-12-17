@@ -29,6 +29,7 @@ export default function SettingsScreen() {
 
   const updateCheckEnabled = useUpdateStore((s) => s.updateCheckEnabled);  const setUpdateCheckEnabled = useUpdateStore((s) => s.setUpdateCheckEnabled);
   const updateAvailable = useUpdateStore((s) => s.check.data?.updateAvailable ?? null);
+  const checkSettled = useUpdateStore((s) => s.check.status === "success");
   const checkingForUpdates = useUpdateStore((s) => isLoadingFor(s.check, UPDATE_CHECK_RESOURCE_KEY));
   const lastCheckError = useUpdateStore((s) =>
     s.check.status === "error" && s.check.key === UPDATE_CHECK_RESOURCE_KEY
@@ -124,7 +125,7 @@ export default function SettingsScreen() {
                       v{updateAvailable} disponible
                     </Text>
                   )}
-                  {!checkingForUpdates && !lastCheckError && !updateAvailable && appVersion && (
+                  {!checkingForUpdates && !lastCheckError && !updateAvailable && appVersion && checkSettled && (
                     <Text className="text-xs font-semibold tracking-wide text-emerald-400">
                       Estás al día
                     </Text>
