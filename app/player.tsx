@@ -207,7 +207,7 @@ function PlayerContent() {
     // Sampling a payload that no longer owns the screen would save the previous
     // episode's position under the new episode's number
     if (streamUrl == null || stream.status !== "success") return;
-    const interval = setInterval(saveProgress, 10000);
+    const interval = setInterval(saveProgress, 30000);
     return () => { clearInterval(interval); };
   }, [streamUrl, stream.status, saveProgress]);
 
