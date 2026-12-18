@@ -145,10 +145,11 @@ export function PlayerControls({
           {activeSkip != null && (
             <AnimatedPressable
               onPress={skipNow}
-              className="absolute rounded-full px-4 py-2"
-              style={{ right: 16, bottom: 110, zIndex: 6, backgroundColor: ACCENT_COLOR }}
+              className="absolute flex-row items-center gap-1.5 rounded-lg border border-neutral-700/80 px-3.5 py-2"
+              style={{ right: 16, bottom: 104, zIndex: 6, backgroundColor: "rgba(23,23,23,0.85)" }}
             >
-              <Text className="text-sm font-semibold text-white">{activeSkip.label}</Text>
+              <Feather name="skip-forward" size={13} color={ACCENT_COLOR} />
+              <Text className="text-sm font-medium" style={{ color: ACCENT_COLOR }}>{activeSkip.label}</Text>
             </AnimatedPressable>
           )}
 
