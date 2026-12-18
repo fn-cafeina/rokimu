@@ -4,7 +4,7 @@ import { loadCached } from "@/utils/cache";
 import { withAuthRetry } from "@/utils/retry";
 import { ResourceRunner, resourceInitialState, type ResourceState } from "@/utils/resource";
 import { logger } from "@/utils/logger";
-import { CACHE_PREFIXES, CACHE_TTL } from "@/config/cache";
+import { CACHE_PREFIXES, CACHE_TTL, STALE_FRACTION } from "@/config/cache";
 import { coverUrl } from "@/config/source";
 import type { Anime } from "@/types";
 
@@ -34,7 +34,9 @@ function memoryGet(key: string): RawSearchItem[] | null {
 function memorySet(key: string, payload: RawSearchItem[]): void {
   if (payload.length === 0) return;
   memoryResults.delete(key);
-  memoryResults.set(key, { payload, expiresAt: Date.now() + CACHE_TTL.SEARCH });
+  // Same cut as the disk layer's stale window: memory never serves an entry
+  // the disk would have refetched
+  memoryResults.set(key, { payload, expiresAt: Date.now() + CACHE_TTL.SEARCH * (1 - STALE_FRACTION) });
   if (memoryResults.size > MEMORY_MAX_ENTRIES) {
     const oldest = memoryResults.keys().next().value;
     if (oldest != null) memoryResults.delete(oldest);

@@ -1,5 +1,5 @@
 import type { CacheEntry, StreamUrlResult } from "@/types";
-import { CACHE_PREFIXES, CACHE_TTL, LIMITS } from "@/config/cache";
+import { CACHE_PREFIXES, CACHE_TTL, LIMITS, STALE_FRACTION } from "@/config/cache";
 import { storage } from "./storage";
 import { logger } from "./logger";
 import { isAuthError, isCancelled, CancelledError, SourceError } from "./errors";
@@ -29,7 +29,7 @@ export async function loadCached<T>(
     try {
       const cached = await storage.get<CacheEntry<T>>(cacheKey);
       if (cached && typeof cached.expiration === "number" && Date.now() < cached.expiration) {
-        const isStale = cached.expiration - Date.now() < (ttl ?? 0) * 0.3;
+        const isStale = cached.expiration - Date.now() < (ttl ?? CACHE_TTL.DEFAULT) * STALE_FRACTION;
         if (!isStale && (isValid == null || isValid(cached.payload))) {
           logger.debug("cache", `Hit "${cacheKey}"`);
           return cached.payload;
@@ -68,7 +68,7 @@ export async function loadCached<T>(
       logger.debug("cache", `Null result for "${cacheKey}", skipping write`);
     } else {
       // One serialization: the size check and the write share the same string
-      const entry: CacheEntry<T> = { payload: data, expiration: Date.now() + (ttl ?? 6 * 60 * 60 * 1000) };
+      const entry: CacheEntry<T> = { payload: data, expiration: Date.now() + (ttl ?? CACHE_TTL.DEFAULT) };
       const serialized = JSON.stringify(entry);
       if (serialized.length <= LIMITS.CACHE_MAX_ENTRY_SIZE) {
         await storage.setRaw(cacheKey, serialized);
@@ -197,11 +197,13 @@ async function getCachedStream(server: { url: string; id: string }): Promise<Str
   return null;
 }
 
-function setCachedStream(server: { url: string; id: string }, result: StreamUrlResult): Promise<void> {
+async function setCachedStream(server: { url: string; id: string }, result: StreamUrlResult): Promise<void> {
   const key = streamCacheKey(server);
   const expiration = Date.now() + CACHE_TTL.STREAM;
+  // Index after the write lands, like loadCached: a failed write must not
+  // leave a phantom entry the sweep would keep forever
+  await storage.set(key, { payload: result, expiration });
   cacheIndex.remember(key, expiration);
-  return storage.set(key, { payload: result, expiration });
 }
 
 /** A stream that failed at the video layer is dead: drop it so the next attempt resolves fresh */

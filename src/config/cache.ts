@@ -10,6 +10,7 @@ export const CACHE_PREFIXES = {
 // the window as stale and refetches (HOME expires at 4.2h, DETAILS at 8.4h).
 // Set the number here to the full window you want, not the effective one.
 export const CACHE_TTL = {
+  DEFAULT: 6 * 60 * 60 * 1000,
   HOME: 6 * 60 * 60 * 1000,
   SEARCH: 30 * 60 * 1000,
   DETAILS: 12 * 60 * 60 * 1000,
@@ -18,6 +19,10 @@ export const CACHE_TTL = {
   // playback error, so replaying after minutes should not redo the captcha
   STREAM: 2 * 60 * 60 * 1000,
 } as const;
+
+// Fraction of the window loadCached treats as stale and refetches. In-memory
+// layers use the same cut so they never outlive what the disk would serve.
+export const STALE_FRACTION = 0.3;
 
 export const LIMITS = {
   CACHE_MAX_ENTRY_SIZE: 1024 * 1024, // 1MB

@@ -11,6 +11,9 @@ export interface CacheIndexStore {
 export class CacheIndex {
   private expirations = new Map<string, number>();
   private loaded: Promise<void> | null = null;
+  // Bumped by clear(): a read still in flight from before the purge must not
+  // merge the stale keys it finds back into the emptied map
+  private generation = 0;
   // One write at a time: the index is rewritten whole, so two in flight race
   private writes: Promise<void> = Promise.resolve();
 
@@ -18,9 +21,11 @@ export class CacheIndex {
 
   /** Reads the stored index once; a read failure only means an empty index. */
   load(): Promise<void> {
+    const generation = this.generation;
     this.loaded ??= Promise.resolve()
       .then(() => this.store.read())
       .then((stored) => {
+        if (generation !== this.generation) return;
         if (stored == null || typeof stored !== "object") return;
         for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
           // Values written by this session are newer than anything on disk
@@ -54,6 +59,7 @@ export class CacheIndex {
 
   /** Drops every key and writes the empty index: a purge must not reload stale ones. */
   clear(): Promise<void> {
+    this.generation++;
     this.expirations.clear();
     this.loaded = Promise.resolve();
     return this.persist();

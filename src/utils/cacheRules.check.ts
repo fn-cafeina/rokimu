@@ -84,6 +84,22 @@ async function run() {
     assert.deepEqual(snapshots.at(-1), { new: 1 });
   }
 
+  // A load in flight when clear() lands must not repopulate the cleared keys
+  {
+    const { snapshots, store } = fakeStore(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { stale: 99 };
+    });
+    const index = new CacheIndex(store);
+    const pending = index.load();
+    await index.clear();
+    await pending;
+    assert.equal(index.get("stale"), undefined, "in-flight load does not repopulate after clear");
+    index.remember("new", 1);
+    await index.persist();
+    assert.deepEqual(snapshots.at(-1), { new: 1 }, "post-clear writes stay clean");
+  }
+
   console.log("cache index ok");
 }
 
