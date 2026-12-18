@@ -10,9 +10,6 @@ import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native
 
 interface PlayerControlsProps {
   player: VideoPlayer;
-  isPlaying: boolean;
-  currentTime: number;
-  duration: number;
   animeTitle: string;
   episodeNumber: string;
   hasPrev: boolean;
@@ -38,10 +35,31 @@ function formatTime(seconds: number): string {
 }
 
 export function PlayerControls({
-  player, isPlaying, currentTime, duration, animeTitle, episodeNumber,
+  player, animeTitle, episodeNumber,
   hasPrev, hasNext, loading, insetTop, nextEpisodeCountdown, nextEpisodeNumber,
   onPrev, onNext, onBack, onCancelNextEpisode, onConfirmNextEpisode,
 }: PlayerControlsProps) {
+  // Playback time lives here: the player screen no longer re-renders twice a
+  // second just to pass currentTime and duration down
+  const [playState, setPlayState] = useState({
+    currentTime: 0,
+    duration: player.duration,
+    isPlaying: player.playing,
+  });
+  const { currentTime, duration, isPlaying } = playState;
+  useEffect(() => {
+    const timeSub = player.addListener("timeUpdate", ({ currentTime: time }) => {
+      setPlayState((prev) => ({ ...prev, currentTime: time, duration: player.duration }));
+    });
+    const playingSub = player.addListener("playingChange", ({ isPlaying: playing }) => {
+      setPlayState((prev) => ({ ...prev, isPlaying: playing }));
+    });
+    return () => {
+      timeSub.remove();
+      playingSub.remove();
+    };
+  }, [player]);
+
   const [visible, setVisible] = useState(true);
   const [slidingValue, setSlidingValue] = useState<number | null>(null);
   const [pendingSeek, setPendingSeek] = useState<number | null>(null);

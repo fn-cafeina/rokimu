@@ -42,7 +42,6 @@ function PlayerContent() {
   }, [networkOk]);
   const prevNetworkOk = useRef<boolean | null>(null);
   const saveProgressRef = useRef<() => void>(() => {});
-  const [playState, setPlayState] = useState({ currentTime: 0, duration: 0, isPlaying: false });
 
   const player = useVideoPlayer(null, (instance) => {
     instance.loop = false;
@@ -87,13 +86,6 @@ function PlayerContent() {
   const currentIdx = useMemo(() => episodes.findIndex((e) => e.number === currentEpNumber), [episodes, currentEpNumber]);
   const prevEpisode = useMemo(() => (currentIdx < 1 ? null : episodes[currentIdx - 1]), [episodes, currentIdx]);
   const nextEpisode = useMemo(() => (currentIdx < 0 || currentIdx >= episodes.length - 1 ? null : episodes[currentIdx + 1]), [episodes, currentIdx]);
-
-  useEffect(() => {
-    const sub = player.addListener("timeUpdate", ({ currentTime }) => {
-      setPlayState((prev) => ({ ...prev, currentTime, duration: player.duration }));
-    });
-    return () => { sub.remove(); };
-  }, [player]);
 
   const [nextEpisodeCountdown, setNextEpisodeCountdown] = useState<number | null>(null);
   const [countdownEp, setCountdownEp] = useState<string | null>(null);
@@ -230,7 +222,6 @@ function PlayerContent() {
   useEffect(() => {
     const sub = player.addListener("playingChange", ({ isPlaying: playing }) => {
       if (playing) hasPlayedRef.current = true;
-      setPlayState((prev) => ({ ...prev, isPlaying: playing }));
     });
     return () => { sub.remove(); };
   }, [player]);
@@ -312,9 +303,6 @@ function PlayerContent() {
       <VideoView key={streamUrl ?? "no-stream"} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" />
       <PlayerControls
         player={player}
-        isPlaying={playState.isPlaying}
-        currentTime={playState.currentTime}
-        duration={playState.duration}
         animeTitle={title}
         episodeNumber={currentEpNumber}
         hasPrev={prevEpisode != null}
