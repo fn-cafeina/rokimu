@@ -17,9 +17,9 @@ import { orderEpisodes } from "@/hooks/episodePagination";
 
 import Feather from "@expo/vector-icons/Feather";
 import { useLocalSearchParams } from "expo-router";
-import { ACCENT_COLOR } from "@/config/theme";
-import { memo, useMemo } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlashList } from "@shopify/flash-list";
+import { memo, useCallback, useMemo } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCrossfade } from "@/hooks/useCrossfade";
@@ -62,6 +62,8 @@ const EpisodeRow = memo(function EpisodeRow({ slug, episode, entry, onPress, onD
   );
 });
 
+const RowSeparator = () => <View style={{ height: 12 }} />;
+
 const AnimeDetailsContent = memo(function AnimeDetailsContent() {
   const { slug } = useLocalSearchParams();
   const insets = useSafeAreaInsets();
@@ -100,6 +102,18 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
     };
   }, [anime?.episodes, lastViewed, slug]);
 
+  const renderEpisode = useCallback(({ item }: { item: Episode }) => (
+    <View className="px-5">
+      <EpisodeRow
+        slug={slug as string}
+        episode={item}
+        entry={progressByNumber.get(item.number)}
+        onPress={handleEpisodePress}
+        onDownload={handleDownloadPress}
+      />
+    </View>
+  ), [slug, progressByNumber, handleEpisodePress, handleDownloadPress]);
+
   const showContent = view === "content";
   const { keepSkeleton, skeletonStyle, contentStyle } = useCrossfade(showContent);
 
@@ -117,46 +131,43 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
       {showContent && (
         <Animated.View style={[{ flex: 1 }, contentStyle]}>
           <View className="flex-1 bg-black">
-              <ScrollView
+              <FlashList
+                data={visibleEpisodes}
+                keyExtractor={(item: Episode) => item.id}
+                renderItem={renderEpisode}
+                ItemSeparatorComponent={RowSeparator}
                 contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom }}
                 showsVerticalScrollIndicator={false}
-                refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={ACCENT_COLOR} colors={[ACCENT_COLOR]} progressBackgroundColor="#000000" />}
-              >
-                <DetailTopBar anime={anime} onBack={navigateBack} />
-                <AnimeDetailsHeader
-                  anime={anime!}
-                  relations={anime?.relations ?? null}
-                  isExpanded={isExpanded}
-                  setIsExpanded={setIsExpanded}
-                  isAscending={isAscending}
-                  toggleSort={toggleEpisodeOrder}
-                  ctaEpisode={ctaEpisode}
-                  ctaMode={ctaMode}
-                  onResume={handleEpisodePress}
-                  watchedCount={watchedCount}
-                />
-                {ranges.length > 0 && (
-                <EpisodeRangeSelector ranges={ranges} activeRangeIdx={activeRangeIdx} setActiveRangeIdx={setActiveRangeIdx} isRestoring={isRestoring} />
-                )}
-                <View className="px-5 mt-1 gap-3">
-                  {visibleEpisodes.length === 0 && (
-                    <View className="items-center pt-20">
-                      <Feather name="frown" size={48} color="#404040" />
-                      <Text className="mt-4 max-w-[300px] text-center text-sm text-neutral-500">Este anime aún no tiene episodios disponibles. Vuelve más tarde para comprobarlo.</Text>
-                    </View>
-                  )}
-                  {visibleEpisodes.map((item) => (
-                    <EpisodeRow
-                      key={item.id}
-                      slug={slug as string}
-                      episode={item}
-                      entry={progressByNumber.get(item.number)}
-                      onPress={handleEpisodePress}
-                      onDownload={handleDownloadPress}
+                refreshing={isRefreshing}
+                onRefresh={refresh}
+                ListHeaderComponent={
+                  <>
+                    <DetailTopBar anime={anime} onBack={navigateBack} />
+                    <AnimeDetailsHeader
+                      anime={anime!}
+                      relations={anime?.relations ?? null}
+                      isExpanded={isExpanded}
+                      setIsExpanded={setIsExpanded}
+                      isAscending={isAscending}
+                      toggleSort={toggleEpisodeOrder}
+                      ctaEpisode={ctaEpisode}
+                      ctaMode={ctaMode}
+                      onResume={handleEpisodePress}
+                      watchedCount={watchedCount}
                     />
-                  ))}
-                </View>
-              </ScrollView>
+                    {ranges.length > 0 && (
+                      <EpisodeRangeSelector ranges={ranges} activeRangeIdx={activeRangeIdx} setActiveRangeIdx={setActiveRangeIdx} isRestoring={isRestoring} />
+                    )}
+                    <View style={{ height: 12 }} />
+                  </>
+                }
+                ListEmptyComponent={
+                  <View className="items-center pt-20 px-5">
+                    <Feather name="frown" size={48} color="#404040" />
+                    <Text className="mt-4 max-w-[300px] text-center text-sm text-neutral-500">Este anime aún no tiene episodios disponibles. Vuelve más tarde para comprobarlo.</Text>
+                  </View>
+                }
+              />
 
               <EpisodeSheetModal
                 slug={slug as string}
