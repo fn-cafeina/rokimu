@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { TIMEOUTS } from "@/config/cache";
-import type { AppError, VideoServer } from "@/types";
+import type { AppError, SkipInterval, SkipTimes, VideoServer } from "@/types";
+import { fetchSkipTimesCached } from "./aniskip";
 import { SourceError, isCancelled } from "@/utils/errors";
 import { isRetryable, statusOf } from "@/utils/httpError";
 import { backoffDelay, withAuthRetry } from "@/utils/retry";
@@ -109,7 +110,7 @@ function readRecord(dir: Directory): FolderRecord | null {
   try {
     const parsed = JSON.parse(file.textSync()) as Partial<FolderRecord>;
     if (typeof parsed.slug !== "string" || typeof parsed.number !== "string") return null;
-    return {
+    const record: FolderRecord = {
       slug: parsed.slug,
       number: parsed.number,
       title: typeof parsed.title === "string" ? parsed.title : "",
@@ -117,10 +118,34 @@ function readRecord(dir: Directory): FolderRecord | null {
       language: typeof parsed.language === "string" ? parsed.language : null,
       createdAt: typeof parsed.createdAt === "number" ? parsed.createdAt : 0,
     };
+    const skip = readSkipTimes(parsed.skip);
+    if (skip != null) record.skip = skip;
+    return record;
   } catch (error) {
     logger.warn("download", `Unreadable record in ${dir.uri}`, error);
     return null;
   }
+}
+
+/** A malformed skip field is dropped, never trusted by the player. */
+function readSkipTimes(raw: unknown): SkipTimes | null {
+  if (raw == null || typeof raw !== "object") return null;
+  const { op, ed } = raw as Record<string, unknown>;
+  const interval = (value: unknown): SkipInterval | null =>
+    typeof value === "object" && value != null
+      && typeof (value as SkipInterval).start === "number"
+      && typeof (value as SkipInterval).end === "number"
+      ? (value as SkipInterval)
+      : null;
+  const opInterval = interval(op);
+  const edInterval = interval(ed);
+  if (opInterval == null && edInterval == null) return null;
+  return { op: opInterval, ed: edInterval };
+}
+
+/** Skip times of an episode already on disk, for the player's offline branch. */
+export function readEpisodeRecord(slug: string, number: string, language: string | null): FolderRecord | null {
+  return readRecord(episodeDirectory(slug, number, language));
 }
 
 /**
@@ -429,6 +454,10 @@ export async function downloadEpisode(
   }
   dir.create({ intermediates: true, idempotent: true });
   await marker.write(markerFor(server));
+  // The network is here anyway: capture the skip times now so an episode
+  // played offline still offers the skip button. A failed lookup only leaves
+  // the field out of the record.
+  const skip = await fetchSkipTimesCached(target.slug, target.title ?? "", target.number, { signal }).catch(() => null);
   const record: FolderRecord = {
     slug: target.slug,
     number: target.number,
@@ -437,6 +466,7 @@ export async function downloadEpisode(
     language,
     createdAt: Date.now(),
   };
+  if (skip != null && (skip.op != null || skip.ed != null)) record.skip = skip;
   await new File(dir, META_FILE).write(JSON.stringify(record));
 
   const init = playlist.initSegment != null
