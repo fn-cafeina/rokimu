@@ -14,7 +14,9 @@ export const CACHE_TTL = {
   SEARCH: 30 * 60 * 1000,
   DETAILS: 12 * 60 * 60 * 1000,
   SERVERS: 10 * 60 * 1000,
-  STREAM: 5 * 60 * 1000,
+  // Byse play URLs carry a 3h token (e=10800): a dead stream is dropped on
+  // playback error, so replaying after minutes should not redo the captcha
+  STREAM: 2 * 60 * 60 * 1000,
 } as const;
 
 export const LIMITS = {
