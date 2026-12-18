@@ -82,7 +82,13 @@ export function useAnimeDetailScreen(slug: string) {
   const openSheet = useCallback(
     (ep: Episode) => {
       setSelectedEpisode(ep);
-      if (isInternetReachable !== false) void fetchServers(slug, ep.number);
+      if (isInternetReachable === false) return;
+      // The runner aborts the previous load on every call: refetching an
+      // episode that is already loading keeps its server rows empty until a
+      // fetch survives a whole close/open cycle
+      if (!isLoadingFor(usePlayerStore.getState().servers, `${slug}_${ep.number}`)) {
+        void fetchServers(slug, ep.number);
+      }
     },
     [slug, fetchServers, isInternetReachable],
   );

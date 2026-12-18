@@ -21,7 +21,8 @@ interface AnimeEpisodeModalProps {
   onClose: () => void;
   title: string;
   rows: EpisodeSheetRow[];
-  isLoading: boolean;
+  /** Server rows are still loading; true even when download rows already render */
+  showSkeletons: boolean;
   /** Real fetch failure for this episode; never conflated with "no servers" */
   error?: AppError | null;
   /** No network: the sheet could not even ask for servers */
@@ -42,7 +43,7 @@ const ACTION_ICON: Record<EpisodeSheetRow["icon"], React.ComponentProps<typeof F
 };
 
 export const AnimeEpisodeModal = ({
-  visible, onClose, title, rows, isLoading, error, isOffline, onRetry
+  visible, onClose, title, rows, showSkeletons, error, isOffline, onRetry
 }: AnimeEpisodeModalProps) => {
   const insets = useSafeAreaInsets();
 
@@ -89,7 +90,10 @@ export const AnimeEpisodeModal = ({
               </AnimatedPressable>
             </Animated.View>
           ))}
-          {isLoading && rows.length === 0 ? (
+          {/* Skeletons under the rows too: with a download running the rows
+              never empty out, and the pending server rows would just be
+              missing with no signal that they are on their way */}
+          {showSkeletons ? (
             <View className="gap-2">
               {Array.from({ length: 2 }).map((_, i) => (
                 <View key={`skel-${i}`} className="flex-row items-center bg-black p-4 rounded-xl">
@@ -266,7 +270,7 @@ export const EpisodeSheetModal = ({
       onClose={onClose}
       title={`Episodio ${episode?.number ?? ""}`}
       rows={rows}
-      isLoading={isLoading}
+      showSkeletons={isLoading && servers.length === 0}
       error={error}
       isOffline={isOffline}
       onRetry={onRetry}
