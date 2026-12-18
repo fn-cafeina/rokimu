@@ -13,8 +13,9 @@ import { deriveView } from "@/utils/resource";
 import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
 import Feather from "@expo/vector-icons/Feather";
 import { useCallback, useEffect, useRef } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
 
 function SearchScreenContent() {
   const { searchTerm, searchAnimes, isLoading, isPending, error, hasQuery, handleTextChange, resetSearch, retrySearch } = useSearchScreen();
@@ -35,7 +36,7 @@ function SearchScreenContent() {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const cardWidth = calcCardWidth(screenWidth);
-  const listRef = useRef<FlatList<Anime>>(null);
+  const listRef = useRef<FlashListRef<Anime>>(null);
 
   const summary = filterSummary(filter);
 
@@ -51,7 +52,9 @@ function SearchScreenContent() {
   }, [hasQuery, catalogQuery]);
 
   const renderCard = useCallback(({ item }: { item: Anime }) => (
-    <View className="mb-3"><AnimeCard anime={item} width={cardWidth} /></View>
+    <View className="mb-3" style={{ paddingHorizontal: 6 }}>
+      <AnimeCard anime={item} width={cardWidth} />
+    </View>
   ), [cardWidth]);
 
   const handleEndReached = useCallback(() => {
@@ -106,7 +109,7 @@ function SearchScreenContent() {
 
       <View className="flex-1 bg-black px-5">
         {gridLoading && (
-          // Same box as the FlatList, minus the tab bar strip: whole rows only
+          // Same box as the FlashList, minus the tab bar strip: whole rows only
           <View className="flex-1" style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}>
             <GridSkeleton />
           </View>
@@ -119,28 +122,21 @@ function SearchScreenContent() {
           )
         )}
         {!gridLoading && !gridFailed && (
-          <FlatList
+          <FlashList
             ref={listRef}
             data={grid}
             keyExtractor={(item: Anime) => item.url}
             numColumns={3}
             renderItem={renderCard}
-            columnWrapperClassName="gap-3"
-            contentContainerStyle={{ paddingTop: 4, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+            // 14 outer + 6 per side = 20 horizontal padding, 12 between cards
+            contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.5}
-            refreshControl={
-              <RefreshControl
-                refreshing={hasQuery ? isLoading : homeResource.status === "loading"}
-                onRefresh={hasQuery ? retrySearch : () => void fetchCatalog(true)}
-                tintColor={ACCENT_COLOR}
-                colors={[ACCENT_COLOR]}
-                progressBackgroundColor="#000000"
-              />
-            }
+            refreshing={hasQuery ? isLoading : homeResource.status === "loading"}
+            onRefresh={hasQuery ? retrySearch : () => void fetchCatalog(true)}
             ListEmptyComponent={
               hasQuery ? (
                 <EmptyState

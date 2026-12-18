@@ -5,8 +5,9 @@ import { SectionTitle } from "@/components/ui/SectionTitle";
 import { useSavedStore } from "@/stores/savedStore";
 import type { Anime } from "@/types";
 import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
+import { FlashList } from "@shopify/flash-list";
 import { useCallback } from "react";
-import { FlatList, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function LibraryContent() {
@@ -16,7 +17,9 @@ function LibraryContent() {
   const cardWidth = calcCardWidth(screenWidth);
 
   const renderItem = useCallback(({ item }: { item: Anime }) => (
-    <View className="mb-3"><AnimeCard anime={item} width={cardWidth} /></View>
+    <View className="mb-3" style={{ paddingHorizontal: 6 }}>
+      <AnimeCard anime={item} width={cardWidth} />
+    </View>
   ), [cardWidth]);
 
   return (
@@ -26,14 +29,13 @@ function LibraryContent() {
           <SectionTitle>Biblioteca</SectionTitle>
         </View>
       )}
-      <FlatList
+      <FlashList
         data={saved}
         keyExtractor={(item: Anime) => item.url}
         numColumns={3}
         renderItem={renderItem}
-        columnWrapperClassName="gap-3"
-        contentContainerClassName="px-5"
-        contentContainerStyle={{ paddingTop: saved.length > 0 ? 4 : insets.top + 16, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+        // 14 outer + 6 per side = 20 horizontal padding, 12 between cards
+        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: saved.length > 0 ? 4 : insets.top + 16, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <EmptyState
