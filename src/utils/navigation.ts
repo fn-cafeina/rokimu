@@ -18,7 +18,7 @@ function pushKey(path: string | object): string {
   return typeof path === "string" ? path : JSON.stringify(path);
 }
 
-function debouncedPush(path: string | object) {
+function debouncedNavigate(path: string | object, replace = false) {
   const now = Date.now();
   if (now < navigationLockedUntil) return;
   const key = pushKey(path);
@@ -26,11 +26,17 @@ function debouncedPush(path: string | object) {
   navigationLockedUntil = now + NAVIGATION_LOCK_MS;
   lastPushedKey = key;
   lastPushedAt = now;
-  router.push(path as never);
+  if (replace) router.replace(path as never);
+  else router.push(path as never);
 }
 
 export function navigateToAnime(slug: string) {
-  debouncedPush(Routes.ANIME(slug));
+  debouncedNavigate(Routes.ANIME(slug));
+}
+
+/** Detail-to-detail hops replace the current screen: back returns to the list. */
+export function navigateToRelatedAnime(slug: string) {
+  debouncedNavigate(Routes.ANIME(slug), true);
 }
 
 export function navigateToPlayer(params: {
@@ -39,7 +45,7 @@ export function navigateToPlayer(params: {
   title: string;
   image: string;
 }) {
-  debouncedPush({ pathname: Routes.PLAYER, params });
+  debouncedNavigate({ pathname: Routes.PLAYER, params });
 }
 
 export function navigateBack() {
