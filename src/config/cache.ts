@@ -4,6 +4,7 @@ export const CACHE_PREFIXES = {
   ANIME: "anime",
   STREAM: "stream",
   SERVERS: "servers",
+  SKIP: "skip",
 } as const;
 
 // Effective TTLs are ~70% of these values: loadCached treats the last 30% of
@@ -18,6 +19,8 @@ export const CACHE_TTL = {
   // Byse play URLs carry a 3h token (e=10800): a dead stream is dropped on
   // playback error, so replaying after minutes should not redo the captcha
   STREAM: 2 * 60 * 60 * 1000,
+  // Skip times barely move: votes shift an edge seconds at a time
+  SKIP: 7 * 24 * 60 * 60 * 1000,
 } as const;
 
 // Fraction of the window loadCached treats as stale and refetches. In-memory

@@ -1,3 +1,5 @@
+import type { SkipTimes } from "@/types";
+
 /**
  * Pure rules shared by the download store and its self-check: no React, no
  * platform imports, so the queue logic runs without a device.
@@ -106,6 +108,8 @@ export interface FolderRecord {
   image: string;
   language: string | null;
   createdAt: number;
+  /** Opening/ending intervals captured while the network was there; absent when the lookup failed */
+  skip?: SkipTimes | null;
 }
 
 /** A folder found under `downloads/`, with whatever it could say about itself. */
