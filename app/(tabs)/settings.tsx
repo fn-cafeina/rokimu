@@ -139,11 +139,9 @@ export default function SettingsScreen() {
                       Estás al día
                     </Text>
                   )}
-                  {!checkingForUpdates && !lastCheckError && !updateAvailable && !checkSettled && (
+                  {!checkingForUpdates && !lastCheckError && !updateAvailable && !checkSettled && lastCheckedAt != null && (
                     <Text className="text-xs font-semibold tracking-wide text-neutral-500">
-                      {lastCheckedAt != null
-                        ? `Última búsqueda: ${formatLastCheck(lastCheckedAt)}`
-                        : "Sin búsquedas todavía"}
+                      {`Última búsqueda: ${formatLastCheck(lastCheckedAt)}`}
                     </Text>
                   )}
                 </View>
