@@ -55,7 +55,7 @@ After that the app updates itself: Settings holds the check and the install.
   year and genre narrow it together.
 - **Your language.** Subtitled, Latino or Castellano, whichever the episode
   carries.
-- **A second server.** Coral or Jade, or leave it on Auto.
+- **A second server.** Kuro or Shiro, or leave it on Auto.
 - **It remembers.** Every episode row shows how far you got, and the player
   picks up from there. Finished episodes hand you the next one.
 - **Watch it later.** Download an episode and it plays from your phone with no
