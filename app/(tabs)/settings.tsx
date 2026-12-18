@@ -220,7 +220,7 @@ export default function SettingsScreen() {
               <View className="flex-1">
                 <Text className="text-base font-medium text-white">Servidor preferido</Text>
                 <Text className="mt-1 text-xs font-semibold tracking-wide text-neutral-400">
-                  Kuro suele ir más rápido
+                  Kuro suele ir más rápido y pesa ~4× menos al descargar
                 </Text>
               </View>
             </View>
