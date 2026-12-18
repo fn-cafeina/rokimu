@@ -1,7 +1,7 @@
 import type { Anime } from "@/types";
 import { useSavedStore } from "@/stores/savedStore";
 import { ACCENT_COLOR } from "@/config/theme";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnimatedPressable } from "@/components/ui/AnimatedPressable";

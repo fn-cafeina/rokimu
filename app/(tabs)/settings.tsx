@@ -10,7 +10,7 @@ import {
 } from "@/stores/downloadsStore";
 import { useUpdateStore, UPDATE_CHECK_RESOURCE_KEY } from "@/stores/updateStore";
 import { isLoadingFor } from "@/utils/resource";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import { useCallback, useState } from "react";
 import { Linking, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

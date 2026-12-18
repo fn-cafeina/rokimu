@@ -15,7 +15,7 @@ import { WATCHED_THRESHOLD, calcProgress, collectEpisodeProgress, pickCtaEpisode
 import { TAB_BAR_OFFSET } from "@/utils/layout";
 import { orderEpisodes } from "@/hooks/episodePagination";
 
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import { useLocalSearchParams } from "expo-router";
 import { ACCENT_COLOR } from "@/config/theme";
 import { memo, useMemo } from "react";

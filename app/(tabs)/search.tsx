@@ -11,7 +11,7 @@ import { EMPTY_FILTER, filterSummary } from "@/config/browse";
 import { ACCENT_COLOR, MUTED_ICON } from "@/config/theme";
 import { deriveView } from "@/utils/resource";
 import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

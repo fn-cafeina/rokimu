@@ -1,7 +1,7 @@
 import { ACCENT_COLOR } from "@/config/theme";
 import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
 import { useUpdateStore, grantInstallPermissionAndDownload } from "@/stores/updateStore";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import React, { useEffect, useRef } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

@@ -1,6 +1,6 @@
 import { ACCENT_COLOR } from "@/config/theme";
 import { FlashList } from "@shopify/flash-list";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import React, { memo, useMemo } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { AnimeDetail, AnimeRelations, Episode, RelatedAnime } from "@/types";

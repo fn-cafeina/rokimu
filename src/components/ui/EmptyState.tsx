@@ -1,5 +1,5 @@
 import { MUTED_ICON } from "@/config/theme";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import { Text, View } from "react-native";
 
 interface EmptyStateProps {

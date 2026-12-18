@@ -1,5 +1,5 @@
 import { ACCENT_COLOR } from "@/config/theme";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
