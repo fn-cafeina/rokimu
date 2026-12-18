@@ -4,14 +4,17 @@ import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
 import { useAutoHide } from "@/hooks/useAutoHide";
 import Feather from "@expo/vector-icons/Feather";
 import Slider from "@react-native-community/slider";
+import type { SkipInterval, SkipTimes } from "@/types";
 import type { VideoPlayer } from "expo-video";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native";
 
 interface PlayerControlsProps {
   player: VideoPlayer;
   animeTitle: string;
   episodeNumber: string;
+  /** Opening/ending intervals for the episode on screen; null when unknown */
+  skipTimes: SkipTimes | null;
   hasPrev: boolean;
   hasNext: boolean;
   loading: boolean;
@@ -35,7 +38,7 @@ function formatTime(seconds: number): string {
 }
 
 export function PlayerControls({
-  player, animeTitle, episodeNumber,
+  player, animeTitle, episodeNumber, skipTimes,
   hasPrev, hasNext, loading, insetTop, nextEpisodeCountdown, nextEpisodeNumber,
   onPrev, onNext, onBack, onCancelNextEpisode, onConfirmNextEpisode,
 }: PlayerControlsProps) {
@@ -78,6 +81,19 @@ export function PlayerControls({
   const displayTime = slidingValue ?? pendingSeek ?? currentTime;
   const isSliding = slidingValue != null;
 
+  // The active interval becomes a skip button a few seconds before its start;
+  // an interval longer than the episode belongs to another cut and is dropped
+  const activeSkip = useMemo(() => {
+    if (skipTimes == null) return null;
+    const inWindow = (interval: SkipInterval, label: string): { label: string; end: number } | null => {
+      if (duration > 0 && interval.end > duration * 1.05) return null;
+      if (currentTime < interval.start - 5 || currentTime >= interval.end) return null;
+      return { label, end: interval.end };
+    };
+    return (skipTimes.op != null ? inWindow(skipTimes.op, "Saltar opening") : null)
+      ?? (skipTimes.ed != null ? inWindow(skipTimes.ed, "Saltar ending") : null);
+  }, [skipTimes, currentTime, duration]);
+
   // Render-phase latch: once playback catches up to a pending seek, hand
   // control back to playback instead of pinning the slider.
   if (pendingSeek != null && Math.abs(currentTime - pendingSeek) < 1) {
@@ -109,6 +125,13 @@ export function PlayerControls({
     restartTimer();
   }, [player, loading, restartTimer]);
 
+  const skipNow = useCallback(() => {
+    if (activeSkip == null) return;
+    // eslint-disable-next-line react-hooks/immutability -- expo-video player is a native imperative handle; seeking mutates it by design
+    player.currentTime = activeSkip.end;
+    restartTimer();
+  }, [activeSkip, player, restartTimer]);
+
   const btn = "rounded-full justify-center items-center bg-white/10";
   const btnBig = "w-16 h-16";
   const showCountdown = nextEpisodeCountdown !== null;
@@ -119,6 +142,16 @@ export function PlayerControls({
 
       {!showCountdown && (
         <>
+          {activeSkip != null && (
+            <AnimatedPressable
+              onPress={skipNow}
+              className="absolute rounded-full px-4 py-2"
+              style={{ right: 16, bottom: 110, zIndex: 6, backgroundColor: ACCENT_COLOR }}
+            >
+              <Text className="text-sm font-semibold text-white">{activeSkip.label}</Text>
+            </AnimatedPressable>
+          )}
+
           <Animated.View
             className="absolute inset-0"
             pointerEvents={visible ? "box-none" : "none"}

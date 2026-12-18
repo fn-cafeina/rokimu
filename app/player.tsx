@@ -8,10 +8,13 @@ import { useAnimeDetail } from "@/hooks/useAnimeDetail";
 import { useEpisodeNavigation } from "@/hooks/useEpisodeNavigation";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { usePlayerStore } from "@/stores/playerStore";
-import { useDownloadsStore } from "@/stores/downloadsStore";
+import { downloadedForEpisode, useDownloadsStore } from "@/stores/downloadsStore";
 import { useHistoryStore } from "@/stores/historyStore";
 import { findHistoryEntry } from "@/utils/history";
+import { readEpisodeRecord } from "@/services/downloader";
+import { fetchSkipTimesCached } from "@/services/aniskip";
 import { setupImmersiveMode, cleanupImmersiveMode } from "@/services/playerUI";
+import type { SkipTimes } from "@/types";
 import { StatusBar } from "expo-status-bar";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useLocalSearchParams, router } from "expo-router";
@@ -219,6 +222,33 @@ function PlayerContent() {
 
   const hasPlayedRef = useRef(false);
 
+  // Skip times come from AniSkip while streaming and from the download's own
+  // meta.json when the copy on disk is playing. A failed lookup only means no
+  // button, never a playback problem.
+  const [skipState, setSkipState] = useState<{ key: string; times: SkipTimes | null } | null>(null);
+  useEffect(() => {
+    if (stream.status !== "success" || streamUrl == null || streamEpNumber == null || title === "") return;
+    const key = `${slug}_${streamEpNumber}`;
+    let cancelled = false;
+    void (async () => {
+      let skip: SkipTimes | null = null;
+      if (streamUrl.startsWith("file:")) {
+        const entry = downloadedForEpisode(useDownloadsStore.getState().entries, slug, streamEpNumber)
+          .find((candidate) => candidate.playlistUri === streamUrl);
+        skip = entry != null ? readEpisodeRecord(slug, streamEpNumber, entry.language)?.skip ?? null : null;
+      } else if (networkOkRef.current !== false) {
+        skip = await fetchSkipTimesCached(slug, title, streamEpNumber).catch(() => null);
+      }
+      if (!cancelled) setSkipState({ key, times: skip });
+    })();
+    return () => { cancelled = true; };
+  }, [stream.status, streamUrl, slug, title, streamEpNumber]);
+  // Keyed read: an episode whose lookup is still running shows nothing instead
+  // of the previous episode's intervals
+  const skipTimes = skipState != null && streamEpNumber != null && skipState.key === `${slug}_${streamEpNumber}`
+    ? skipState.times
+    : null;
+
   useEffect(() => {
     const sub = player.addListener("playingChange", ({ isPlaying: playing }) => {
       if (playing) hasPlayedRef.current = true;
@@ -305,6 +335,8 @@ function PlayerContent() {
         player={player}
         animeTitle={title}
         episodeNumber={currentEpNumber}
+        skipTimes={skipTimes}
+
         hasPrev={prevEpisode != null}
         hasNext={nextEpisode != null}
         loading={loading || streamUrl == null}
