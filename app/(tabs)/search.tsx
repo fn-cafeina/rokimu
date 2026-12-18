@@ -52,7 +52,8 @@ function SearchScreenContent() {
   }, [hasQuery, catalogQuery]);
 
   const renderCard = useCallback(({ item }: { item: Anime }) => (
-    <View className="mb-3" style={{ paddingHorizontal: 6 }}>
+    // FlashList does not measure root margins, so the row gap lives in padding
+    <View style={{ paddingHorizontal: 6, paddingBottom: 12 }}>
       <AnimeCard anime={item} width={cardWidth} />
     </View>
   ), [cardWidth]);
