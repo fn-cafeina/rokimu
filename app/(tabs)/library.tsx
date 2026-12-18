@@ -29,22 +29,24 @@ function LibraryContent() {
           <SectionTitle>Biblioteca</SectionTitle>
         </View>
       )}
-      <FlashList
-        data={saved}
-        keyExtractor={(item: Anime) => item.url}
-        numColumns={3}
-        renderItem={renderItem}
-        // 14 outer + 6 per side = 20 horizontal padding, 12 between cards
-        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: saved.length > 0 ? 4 : insets.top + 16, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <EmptyState
-            icon="bookmark"
-            title="Biblioteca vacía"
-            subtitle="Guardá un anime desde su detalle para retomarlo aquí."
-          />
-        }
-      />
+      <View className="flex-1 px-5">
+        <FlashList
+          data={saved}
+          keyExtractor={(item: Anime) => item.url}
+          numColumns={3}
+          renderItem={renderItem}
+          // The px-5 wrapper owns the outer padding; cells add the gap
+          contentContainerStyle={{ paddingTop: saved.length > 0 ? 4 : insets.top + 16, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <EmptyState
+              icon="bookmark"
+              title="Biblioteca vacía"
+              subtitle="Guardá un anime desde su detalle para retomarlo aquí."
+            />
+          }
+        />
+      </View>
     </View>
   );
 }

@@ -30,9 +30,9 @@ export function GridSkeleton({ rows }: GridSkeletonProps) {
     // lands where the real cards do
     <View className="flex-1 gap-3 pt-1" onLayout={(e) => { setHeight(e.nativeEvent.layout.height); }}>
       {Array.from({ length: count }).map((_, rowIdx) => (
-        <View key={`row-${rowIdx}`} className="flex-row gap-3">
+        <View key={`row-${rowIdx}`} className="flex-row">
           {Array.from({ length: CARD_WIDTH_CONFIG.columns }).map((_, colIdx) => (
-            <View key={`card-${rowIdx}-${colIdx}`} style={{ width: cardWidth }}>
+            <View key={`card-${rowIdx}-${colIdx}`} style={{ width: cardWidth + CARD_WIDTH_CONFIG.gap, paddingHorizontal: CARD_WIDTH_CONFIG.gap / 2 }}>
               <Skeleton width={cardWidth} height={cardHeight} borderRadius={12} />
               {/* Both lines are the same title size: AnimeCard has no subtitle */}
               <View className="mt-2.5 gap-1.5">

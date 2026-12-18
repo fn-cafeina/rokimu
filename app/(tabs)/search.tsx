@@ -129,8 +129,8 @@ function SearchScreenContent() {
             keyExtractor={(item: Anime) => item.url}
             numColumns={3}
             renderItem={renderCard}
-            // 14 outer + 6 per side = 20 horizontal padding, 12 between cards
-            contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+            // The px-5 wrapper owns the outer padding; cells add the gap
+            contentContainerStyle={{ paddingTop: 4, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
