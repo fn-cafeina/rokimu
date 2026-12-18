@@ -253,22 +253,7 @@ export const EpisodeSheetModal = ({
           onPlayServer(server, ep);
           onClose();
         },
-        onAction: () => {
-          const download = () => enqueue(downloadInput(server.language));
-          // Shiro only offers 1080p: a download is ~4x the bytes of Kuro
-          if (server.title === "Byse") {
-            Alert.alert(
-              "Descargar en Shiro",
-              "Shiro solo ofrece 1080p: un episodio pesa unos 530 MB. Kuro ronda los 125 MB.",
-              [
-                { text: "Cancelar", style: "cancel" },
-                { text: "Descargar", onPress: download },
-              ],
-            );
-            return;
-          }
-          download();
-        },
+        onAction: () => enqueue(downloadInput(server.language)),
       });
     }
 
