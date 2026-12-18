@@ -119,7 +119,7 @@ function parseMap(value: string, baseUrl: string): HlsInitSegment {
 }
 
 /**
- * Media playlist only. The bridge resolver already picked a variant, so the
+ * Media playlist only. The extractor already picked a variant, so the
  * downloader always lands on a playlist with segments.
  */
 export function parseMediaPlaylist(body: string, baseUrl: string): HlsMediaPlaylist {
@@ -225,7 +225,7 @@ function hexIv(iv: Uint8Array): string {
 /**
  * Rewrites the playlist against local file names, with nothing left to fetch.
  * Encrypted segments keep their key, so the player decrypts natively instead of
- * the downloader decrypting in JS and copying megabytes through the bridge.
+ * the downloader decrypting in JS and copying megabytes between native and JS.
  */
 export function buildLocalPlaylist(input: {
   targetDuration: number;

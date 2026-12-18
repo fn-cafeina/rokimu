@@ -13,8 +13,8 @@ export type FailurePlan =
 
 /**
  * What to do with a non-ok response. A refusal (401/403) here is a block or a
- * hiccups of the origin, not a session to refresh, so the ladder decides; a
- * 5xx or 429 is worth the same request again while attempts remain.
+ * hiccup of the origin, so the retry ladder decides; a 5xx or 429 is worth the
+ * same request again while attempts remain.
  */
 export function failurePlan(input: { status: number; hasMoreAttempts: boolean }): FailurePlan {
   const { status, hasMoreAttempts } = input;

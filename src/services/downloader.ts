@@ -285,8 +285,8 @@ async function pickStream(
   playlist: HlsMediaPlaylist;
   server: VideoServer;
 }> {
-  // Downloads go through the same ladder as playback: a session that expired
-  // while the app sat in the background must not turn a download into an error
+  // Downloads go through the same ladder as playback: one refused request must
+  // not turn a download into an error
   const servers = await withAuthRetry(
     () => source.getEpisodeServers(target.slug, target.number, { signal }),
     { signal, tag: "download" },

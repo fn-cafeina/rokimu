@@ -213,7 +213,7 @@ export function invalidateCachedStream(server: { url: string; id: string }): Pro
 
 /**
  * Cache-aside stream resolution with a single owner. Returns null when the
- * bridge yields no stream.
+ * extractor yields no stream.
  */
 export async function resolveStreamCached(
   server: { url: string; id: string },
@@ -223,7 +223,7 @@ export async function resolveStreamCached(
     const cached = await getCachedStream(server);
     if (cached != null) return cached;
   }
-  // The bridge and the extractor honour the caller signal, so leaving the
+  // The extractor honours the caller signal, so leaving the
   // player cancels the chain instead of letting it finish in the background
   const fresh = await source.resolveStreamUrl(server.url, { signal: options.signal });
   if (fresh != null) void setCachedStream(server, fresh).catch(() => {});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { failurePlan, timeoutPlan } from "./fetchRules";
 
-// A refusal from the origin is the ladder's problem, not a session to refresh
+// A refusal from the origin is the retry ladder's problem
 assert.equal(failurePlan({ status: 403, hasMoreAttempts: true }), "auth");
 assert.equal(failurePlan({ status: 401, hasMoreAttempts: true }), "auth");
 assert.equal(failurePlan({ status: 403, hasMoreAttempts: false }), "auth");

@@ -45,9 +45,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   });
 
   // Derived playback artifacts behind the episode in flight. Any playback
-  // failure drops them: servers are only as fresh as the bridge URLs they
-  // carry, so the next attempt regenerates the whole chain instead of
-  // replaying a dead one
+  // failure drops them: the cached stream and server list may point at a
+  // token the CDN already rejected, so the next attempt resolves fresh
+  // instead of replaying a dead one
   let lastServersKey: string | null = null;
   let lastStreamServer: { url: string; id: string } | null = null;
 
@@ -58,8 +58,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     lastServersKey = null;
   };
 
-  // Bridge URLs expire with the session: a dead chain means the cached list is
-  // as stale as the URL it carries
+  // A dead stream means the cached server list is as stale as the URL it
+  // carries, so a forced refetch replaces both
   const loadServers = (
     ctx: { slug: string; number: string },
     signal: AbortSignal,
@@ -76,10 +76,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
   /**
    * Playback plays the server the user chose, or fails. A dead chain is an
-   * expired bridge URL, so the same server gets one more try with a freshly
+   * expired token or URL, so the same server gets one more try with a freshly
    * fetched URL — never a different server: switching here would hand the user
-   * a source and an audio track they did not pick. The error screen's picker is
-   * the only path to another server.
+   * a source and an audio track they did not pick.
    */
   const resolveChosen = async (
     ctx: { slug: string; number: string },
