@@ -219,11 +219,19 @@ async function downloadTo(
       // The native downloader decides where the bytes land: its answer is the
       // only path worth reading back. Trusting the path we asked for raced with
       // a file the native side had already moved or dropped.
+      // Native progress fires every 100ms per segment; touching the stall timer
+      // at most twice a second keeps the JS side quiet without losing the guard
+      let lastTouch = 0;
       const written = await File.downloadFileAsync(url, target, {
         idempotent: true,
         headers: { ...headers, ...rangeHeaders(range) },
         signal: guard.signal,
-        onProgress: () => guard.touch(),
+        onProgress: () => {
+          const now = Date.now();
+          if (now - lastTouch < 500) return;
+          lastTouch = now;
+          guard.touch();
+        },
       });
       if (!written.exists || written.size === 0) {
         // An empty landing is the CDN dropping the body, not a dead segment
