@@ -82,9 +82,14 @@ export function PlayerControls({
   const isSliding = slidingValue != null;
 
   // The active interval becomes a skip button a few seconds before its start;
-  // an interval longer than the episode belongs to another cut and is dropped
+  // an interval longer than the episode belongs to another cut and is dropped.
+  // A just-used skip stays hidden while the time sits at its end: the seek and
+  // the 0.5s time update race, and without the latch every extra tap would
+  // re-seek to the same point.
+  const [lastSkipEnd, setLastSkipEnd] = useState<number | null>(null);
   const activeSkip = useMemo(() => {
     if (skipTimes == null) return null;
+    if (lastSkipEnd != null && Math.abs(currentTime - lastSkipEnd) < 2) return null;
     const inWindow = (interval: SkipInterval, label: string): { label: string; end: number } | null => {
       if (duration > 0 && interval.end > duration * 1.05) return null;
       if (currentTime < interval.start - 5 || currentTime >= interval.end) return null;
@@ -92,7 +97,13 @@ export function PlayerControls({
     };
     return (skipTimes.op != null ? inWindow(skipTimes.op, "Saltar opening") : null)
       ?? (skipTimes.ed != null ? inWindow(skipTimes.ed, "Saltar ending") : null);
-  }, [skipTimes, currentTime, duration]);
+  }, [skipTimes, currentTime, duration, lastSkipEnd]);
+
+  // The latch clears once playback moves on, so scrubbing back into the
+  // opening brings the button back
+  useEffect(() => {
+    if (lastSkipEnd != null && Math.abs(currentTime - lastSkipEnd) > 5) setLastSkipEnd(null);
+  }, [currentTime, lastSkipEnd]);
 
   // Render-phase latch: once playback catches up to a pending seek, hand
   // control back to playback instead of pinning the slider.
@@ -129,6 +140,7 @@ export function PlayerControls({
     if (activeSkip == null) return;
     // eslint-disable-next-line react-hooks/immutability -- expo-video player is a native imperative handle; seeking mutates it by design
     player.currentTime = activeSkip.end;
+    setLastSkipEnd(activeSkip.end);
     restartTimer();
   }, [activeSkip, player, restartTimer]);
 
@@ -146,7 +158,7 @@ export function PlayerControls({
             <AnimatedPressable
               onPress={skipNow}
               className="absolute flex-row items-center gap-1.5 rounded-lg border border-neutral-700/80 px-3.5 py-2"
-              style={{ right: 16, top: insetTop + 56, zIndex: 6, backgroundColor: "rgba(23,23,23,0.85)" }}
+              style={{ right: 16, top: insetTop + 6, zIndex: 6, backgroundColor: "rgba(23,23,23,0.85)" }}
             >
               <Feather name="skip-forward" size={13} color={ACCENT_COLOR} />
               <Text className="text-sm font-medium" style={{ color: ACCENT_COLOR }}>{activeSkip.label}</Text>
