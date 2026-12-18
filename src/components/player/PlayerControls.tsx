@@ -83,27 +83,23 @@ export function PlayerControls({
 
   // The active interval becomes a skip button a few seconds before its start;
   // an interval longer than the episode belongs to another cut and is dropped.
-  // A just-used skip stays hidden while the time sits at its end: the seek and
-  // the 0.5s time update race, and without the latch every extra tap would
-  // re-seek to the same point.
-  const [lastSkipEnd, setLastSkipEnd] = useState<number | null>(null);
+  // A used interval is recorded and never offered again for the episode: after
+  // the seek the 0.5s time update would otherwise leave the button up for one
+  // more tick, inviting a second tap back to the same point.
+  const [skipped, setSkipped] = useState<{ key: string; ends: number[] }>({ key: "", ends: [] });
+  const skipKey = skipTimes != null ? `${skipTimes.op?.start ?? -1}_${skipTimes.ed?.start ?? -1}` : "";
+  const skippedEnds = useMemo(() => (skipped.key === skipKey ? skipped.ends : []), [skipped, skipKey]);
   const activeSkip = useMemo(() => {
     if (skipTimes == null) return null;
-    if (lastSkipEnd != null && Math.abs(currentTime - lastSkipEnd) < 2) return null;
     const inWindow = (interval: SkipInterval, label: string): { label: string; end: number } | null => {
+      if (skippedEnds.includes(interval.end)) return null;
       if (duration > 0 && interval.end > duration * 1.05) return null;
       if (currentTime < interval.start - 5 || currentTime >= interval.end) return null;
       return { label, end: interval.end };
     };
     return (skipTimes.op != null ? inWindow(skipTimes.op, "Saltar opening") : null)
       ?? (skipTimes.ed != null ? inWindow(skipTimes.ed, "Saltar ending") : null);
-  }, [skipTimes, currentTime, duration, lastSkipEnd]);
-
-  // The latch clears once playback moves on, so scrubbing back into the
-  // opening brings the button back
-  useEffect(() => {
-    if (lastSkipEnd != null && Math.abs(currentTime - lastSkipEnd) > 5) setLastSkipEnd(null);
-  }, [currentTime, lastSkipEnd]);
+  }, [skipTimes, currentTime, duration, skippedEnds]);
 
   // Render-phase latch: once playback catches up to a pending seek, hand
   // control back to playback instead of pinning the slider.
@@ -140,9 +136,9 @@ export function PlayerControls({
     if (activeSkip == null) return;
     // eslint-disable-next-line react-hooks/immutability -- expo-video player is a native imperative handle; seeking mutates it by design
     player.currentTime = activeSkip.end;
-    setLastSkipEnd(activeSkip.end);
+    setSkipped({ key: skipKey, ends: [...skippedEnds, activeSkip.end] });
     restartTimer();
-  }, [activeSkip, player, restartTimer]);
+  }, [activeSkip, player, restartTimer, skipKey, skippedEnds]);
 
   const btn = "rounded-full justify-center items-center bg-white/10";
   const btnBig = "w-16 h-16";
