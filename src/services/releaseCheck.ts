@@ -28,6 +28,8 @@ export interface ReleaseCheckDeps {
   getCheck: () => ResourceState<UpdateCheckData>;
   setCheck: (state: ResourceState<UpdateCheckData>) => void;
   setCurrentVersion: (version: string) => void;
+  /** When the last check settled; null when none has run */
+  setLastCheckedAt: (at: number | null) => void;
   /** False when the user turned the check off */
   isEnabled: () => boolean;
 }
@@ -47,11 +49,13 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
     if (storedCheck != null) return storedCheck;
     const raw = await storage.get<unknown>(UPDATE_STATE_KEY);
     storedCheck = parseStoredCheck(raw) ?? { ...EMPTY_CHECK };
+    deps.setLastCheckedAt(storedCheck.checkedAt > 0 ? storedCheck.checkedAt : null);
     return storedCheck;
   }
 
   async function persistCheck(next: StoredCheck): Promise<void> {
     storedCheck = next;
+    deps.setLastCheckedAt(next.checkedAt > 0 ? next.checkedAt : null);
     try {
       await storage.set(UPDATE_STATE_KEY, next);
     } catch (error) {

@@ -36,6 +36,8 @@ interface UpdateState {
   updateCheckEnabled: boolean;
   check: ResourceState<UpdateCheckData>;
   currentVersion: string | null;
+  /** Timestamp of the last settled check, from storage or this session */
+  lastCheckedAt: number | null;
   phase: UpdatePhase;
   progress: DownloadProgress;
   errorMessage: string | null;
@@ -68,6 +70,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
     getCheck: () => get().check,
     setCheck: (check) => set({ check }),
     setCurrentVersion: (currentVersion) => set({ currentVersion }),
+    setLastCheckedAt: (lastCheckedAt) => set({ lastCheckedAt }),
     isEnabled: () => get().updateCheckEnabled !== false,
   });
 
@@ -75,6 +78,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
   updateCheckEnabled: true,
   check: resourceInitialState<UpdateCheckData>(),
   currentVersion: null,
+  lastCheckedAt: null,
   phase: "idle",
   progress: { receivedBytes: 0, totalBytes: null },
   errorMessage: null,

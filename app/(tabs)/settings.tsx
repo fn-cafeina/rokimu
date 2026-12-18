@@ -16,6 +16,14 @@ import { Linking, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TAB_BAR_OFFSET } from "@/utils/layout";
 
+function formatLastCheck(at: number): string {
+  const date = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return sameDay ? time : `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${time}`;
+}
+
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -30,6 +38,7 @@ export default function SettingsScreen() {
   const updateCheckEnabled = useUpdateStore((s) => s.updateCheckEnabled);  const setUpdateCheckEnabled = useUpdateStore((s) => s.setUpdateCheckEnabled);
   const updateAvailable = useUpdateStore((s) => s.check.data?.updateAvailable ?? null);
   const checkSettled = useUpdateStore((s) => s.check.status === "success");
+  const lastCheckedAt = useUpdateStore((s) => s.lastCheckedAt);
   const checkingForUpdates = useUpdateStore((s) => isLoadingFor(s.check, UPDATE_CHECK_RESOURCE_KEY));
   const lastCheckError = useUpdateStore((s) =>
     s.check.status === "error" && s.check.key === UPDATE_CHECK_RESOURCE_KEY
@@ -128,6 +137,13 @@ export default function SettingsScreen() {
                   {!checkingForUpdates && !lastCheckError && !updateAvailable && appVersion && checkSettled && (
                     <Text className="text-xs font-semibold tracking-wide text-emerald-400">
                       Estás al día
+                    </Text>
+                  )}
+                  {!checkingForUpdates && !lastCheckError && !updateAvailable && !checkSettled && (
+                    <Text className="text-xs font-semibold tracking-wide text-neutral-500">
+                      {lastCheckedAt != null
+                        ? `Última búsqueda: ${formatLastCheck(lastCheckedAt)}`
+                        : "Sin búsquedas todavía"}
                     </Text>
                   )}
                 </View>
