@@ -58,9 +58,12 @@ After that the app updates itself: Settings holds the check and the install.
 - **A second server.** Kuro or Shiro, or leave it on Auto.
 - **It remembers.** Every episode row shows how far you got, and the player
   picks up from there. Finished episodes hand you the next one.
+- **Skip the intro.** A button appears while the opening or ending plays; one
+  tap jumps past it.
 - **Watch it later.** Download an episode and it plays from your phone with no
   connection, even when the site is down.
-- **Nothing to set up.** No account, no ads, dark and portrait, one hand.
+- **Nothing to set up.** No account, no ads, dark and portrait, one hand. The
+  player is the one screen that rotates to landscape.
 
 ## Your data
 
