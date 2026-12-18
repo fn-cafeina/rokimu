@@ -146,7 +146,7 @@ export function PlayerControls({
             <AnimatedPressable
               onPress={skipNow}
               className="absolute flex-row items-center gap-1.5 rounded-lg border border-neutral-700/80 px-3.5 py-2"
-              style={{ right: 16, bottom: 104, zIndex: 6, backgroundColor: "rgba(23,23,23,0.85)" }}
+              style={{ right: 16, top: insetTop + 56, zIndex: 6, backgroundColor: "rgba(23,23,23,0.85)" }}
             >
               <Feather name="skip-forward" size={13} color={ACCENT_COLOR} />
               <Text className="text-sm font-medium" style={{ color: ACCENT_COLOR }}>{activeSkip.label}</Text>
