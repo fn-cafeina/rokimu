@@ -8,12 +8,19 @@ import { isPlayerActive, resetToPortrait } from "@/services/playerUI";
 import { useUpdateStore } from "@/stores/updateStore";
 import { logger } from "@/utils/logger";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 const RECONNECT_UPDATE_DELAY = 2000;
+
+// The boot hydration runs under the splash instead of a black View
+try {
+  void SplashScreen.preventAutoHideAsync().catch(() => {});
+} catch {}
+
 
 function RootInner() {
   const [ready, setReady] = useState(false);
@@ -45,6 +52,11 @@ function RootInner() {
     });
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    void SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
   useEffect(() => {
     let cancelled = false;

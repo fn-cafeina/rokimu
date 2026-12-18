@@ -25,6 +25,30 @@ class Storage {
     }
   }
 
+  /** Several keys in one native call; unreadable values park like get() but read as missing. */
+  async getMany(keys: readonly string[]): Promise<Record<string, unknown>> {
+    let pairs: readonly (readonly [string, string | null])[];
+    try {
+      pairs = await AsyncStorage.multiGet(keys);
+    } catch (error) {
+      logger.error("storage", `Failed to get ${keys.length} keys`, error);
+      return {};
+    }
+    const out: Record<string, unknown> = {};
+    await Promise.all(
+      pairs.map(async ([key, data]) => {
+        if (data == null) return;
+        try {
+          out[key] = JSON.parse(data);
+        } catch (error) {
+          logger.error("storage", `Unreadable value for key: ${key}`, error);
+          await this.park(key, data);
+        }
+      }),
+    );
+    return out;
+  }
+
   private async park(key: string, raw: string): Promise<void> {
     try {
       await AsyncStorage.setItem(`${UNREADABLE_PREFIX}${key}`, raw);

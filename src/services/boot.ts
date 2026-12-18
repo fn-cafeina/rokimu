@@ -29,34 +29,48 @@ function runUpdateCheckWithRetry(attempt = 1): void {
   });
 }
 
+const BOOT_KEYS = [
+  HISTORY_KEY,
+  SAVED_KEY,
+  EPISODE_ORDER_KEY,
+  EPISODE_ORDER_BY_SLUG_KEY,
+  PREFERRED_SERVER_KEY,
+  UPDATE_CHECK_KEY,
+  DOWNLOADS_KEY,
+  DOWNLOAD_CONCURRENCY_KEY,
+] as const;
+
 /**
  * Hydrates every persisted store, then runs the housekeeping sweeps.
  * The root layout only waits on this promise before rendering the routes.
  */
 export async function bootApp(): Promise<void> {
-  await resetToPortrait();
-  // A source change leaves cache entries the new parser cannot read: purge
-  // once per version, before anything hydrates from disk
-  await purgeSourceCache();
-  // Fire and forget, and late: nothing waits on it (see CACHE_SWEEP_DELAY_MS)
-  setTimeout(() => void pruneExpiredCache(), CACHE_SWEEP_DELAY_MS);
-  // One batch: the slowest read bounds boot, not the sum of two batches
-  const [history, saved, order, orderBySlug, preferredServer, updateCheckEnabled, downloads, downloadConcurrency, folders] = await Promise.all([
-    storage.get<HistoryItem[]>(HISTORY_KEY),
-    storage.get<Anime[]>(SAVED_KEY),
-    storage.get<"asc" | "desc">(EPISODE_ORDER_KEY),
-    storage.get<Record<string, "asc" | "desc">>(EPISODE_ORDER_BY_SLUG_KEY),
-    storage.get<"HLS" | "Byse" | null>(PREFERRED_SERVER_KEY),
-    storage.get<boolean>(UPDATE_CHECK_KEY),
-    storage.get<DownloadEntry[]>(DOWNLOADS_KEY),
-    storage.get<number>(DOWNLOAD_CONCURRENCY_KEY),
+  // One batch: the slowest read bounds boot. None of these touch the store
+  // keys, so the orientation reset and the cache purge ride the same wave.
+  const [values, folders] = await Promise.all([
+    Promise.all([
+      resetToPortrait(),
+      purgeSourceCache(),
+      storage.getMany(BOOT_KEYS),
+    ]).then(([, , read]) => read),
     scanDownloadFolders(),
   ]);
-  useHistoryStore.getState().initialize(history ?? []);
-  useSavedStore.getState().initialize(saved ?? []);
-  useSettingsStore.getState().initialize(order ?? "asc", preferredServer, orderBySlug ?? {});
+  // Fire and forget, and late: nothing waits on it (see CACHE_SWEEP_DELAY_MS)
+  setTimeout(() => void pruneExpiredCache(), CACHE_SWEEP_DELAY_MS);
+  useHistoryStore.getState().initialize((values[HISTORY_KEY] as HistoryItem[] | undefined) ?? []);
+  useSavedStore.getState().initialize((values[SAVED_KEY] as Anime[] | undefined) ?? []);
+  useSettingsStore.getState().initialize(
+    (values[EPISODE_ORDER_KEY] as "asc" | "desc" | undefined) ?? "asc",
+    (values[PREFERRED_SERVER_KEY] as "HLS" | "Byse" | null | undefined) ?? null,
+    (values[EPISODE_ORDER_BY_SLUG_KEY] as Record<string, "asc" | "desc"> | undefined) ?? {},
+  );
+  const updateCheckEnabled = values[UPDATE_CHECK_KEY] as boolean | undefined;
   useUpdateStore.getState().initialize(updateCheckEnabled !== false);
-  useDownloadsStore.getState().initialize(downloads ?? [], downloadConcurrency ?? DEFAULT_DOWNLOAD_CONCURRENCY, folders);
+  useDownloadsStore.getState().initialize(
+    (values[DOWNLOADS_KEY] as DownloadEntry[] | undefined) ?? [],
+    (values[DOWNLOAD_CONCURRENCY_KEY] as number | undefined) ?? DEFAULT_DOWNLOAD_CONCURRENCY,
+    folders,
+  );
   // Stored detail and episode ranges outlive the cache, so the sweep waits
   // for the lists that decide what is still worth keeping offline
   void pruneAnimeSnapshots(isWorthKeepingOffline);
