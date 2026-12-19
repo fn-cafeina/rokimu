@@ -138,18 +138,27 @@ function SearchScreenContent() {
             onEndReachedThreshold={0.5}
             refreshing={hasQuery ? isLoading : homeResource.status === "loading"}
             onRefresh={hasQuery ? retrySearch : () => void fetchCatalog(true)}
-            ListEmptyComponent={
-              hasQuery ? (
-                <EmptyState
-                  icon="search"
-                  title={`Sin resultados para «${searchTerm.trim()}»`}
-                  subtitle="Probá con otro término."
-                />
-              ) : (
-                <EmptyState icon="book-open" title="Sin resultados" subtitle="Probá con otros filtros." />
-              )
-            }
           />
+        )}
+        {/* Overlay, not ListEmptyComponent: the search header sits outside the list,
+            so centering inside it would drop the empty state below library's center.
+            Absolute over the whole screen with library's paddings keeps both equal. */}
+        {!gridLoading && !gridFailed && grid.length === 0 && (
+          <View
+            pointerEvents="none"
+            className="absolute inset-0 items-center justify-center"
+            style={{ paddingTop: insets.top + 16, paddingBottom: TAB_BAR_OFFSET + insets.bottom }}
+          >
+            {hasQuery ? (
+              <EmptyState
+                icon="search"
+                title={`Sin resultados para «${searchTerm.trim()}»`}
+                subtitle="Probá con otro término."
+              />
+            ) : (
+              <EmptyState icon="book-open" title="Sin resultados" subtitle="Probá con otros filtros." />
+            )}
+          </View>
         )}
       </View>
 
