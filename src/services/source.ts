@@ -29,69 +29,115 @@ export function dataPath(path: string): string {
   return query === "" ? `${clean}/__data.json` : `${clean}/__data.json?${query}`;
 }
 
+function cancelledError(): Error {
+  // Navigation away or a newer request superseded this one: abort so
+  // every store treats it as a silent cancellation, not a failure.
+  const cancelled = new Error("Request cancelled");
+  cancelled.name = "AbortError";
+  return cancelled;
+}
+
+interface AttemptContext {
+  controller: AbortController;
+  timedOut: () => boolean;
+  cleanup: () => void;
+}
+
+function startAttempt(signal?: AbortSignal): AttemptContext {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TIMEOUTS.REQUEST_TIMEOUT);
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  return {
+    controller,
+    timedOut: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onExternalAbort);
+    },
+  };
+}
+
+function backoff(attempt: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
+}
+
+async function handleBadStatus(
+  status: number,
+  body: string,
+  url: string,
+  attempt: number,
+  hasMoreAttempts: boolean,
+): Promise<JsonResponse | "retry"> {
+  logger.info("fetch", `HTTP ${status} for ${url}`);
+  const plan = failurePlan({ status, hasMoreAttempts });
+  if (plan === "auth") throw new SourceError(`Origin refused with ${status}`, "AUTH_ERROR");
+  if (plan === "retry") {
+    await backoff(attempt);
+    return "retry";
+  }
+  return { status, body };
+}
+
+async function handleRequestError(
+  error: unknown,
+  url: string,
+  attempt: number,
+  hasMoreAttempts: boolean,
+  timedOut: boolean,
+  aborted: boolean,
+): Promise<"retry"> {
+  if (error instanceof SourceError) throw error;
+  if (error instanceof Error && error.name === "AbortError") {
+    if (timedOut && !aborted) {
+      logger.warn("fetch", `Timeout (${TIMEOUTS.REQUEST_TIMEOUT / 1000}s, attempt ${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for ${url}`);
+      if (timeoutPlan(attempt, TIMEOUTS.TIMEOUT_ATTEMPTS) === "retry") {
+        await backoff(attempt);
+        return "retry";
+      }
+      throw new SourceError("Request timed out", "TIMEOUT");
+    }
+    throw error; // external abort: navigation away, not a failure
+  }
+  logger.warn("fetch", `Network error (attempt ${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for ${url}`, error);
+  if (hasMoreAttempts) {
+    await backoff(attempt);
+    return "retry";
+  }
+  throw error;
+}
+
 export async function fetchJson(path: string, options: RequestInit = {}): Promise<JsonResponse> {
   const url = path.startsWith("http") ? path : `${SOURCE_CONFIG.baseUrl}${dataPath(path)}`;
   const headers = { Accept: "application/json", "User-Agent": currentUserAgent(), ...options.headers };
 
   for (let attempt = 0; attempt < TIMEOUTS.MAX_ATTEMPTS; attempt++) {
-    if (options.signal?.aborted) {
-      // Navigation away or a newer request superseded this one: abort so
-      // every store treats it as a silent cancellation, not a failure.
-      const cancelled = new Error("Request cancelled");
-      cancelled.name = "AbortError";
-      throw cancelled;
-    }
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, TIMEOUTS.REQUEST_TIMEOUT);
-    const onExternalAbort = () => controller.abort();
-    if (options.signal) {
-      if (options.signal.aborted) controller.abort();
-      else options.signal.addEventListener("abort", onExternalAbort, { once: true });
-    }
+    if (options.signal?.aborted) throw cancelledError();
+    const context = startAttempt(options.signal ?? undefined);
     const hasMoreAttempts = attempt < TIMEOUTS.MAX_ATTEMPTS - 1;
 
     try {
-      const res = await fetch(url, { ...options, headers, signal: controller.signal });
+      const res = await fetch(url, { ...options, headers, signal: context.controller.signal });
       const body = await res.text();
 
       if (!res.ok) {
-        logger.info("fetch", `HTTP ${res.status} for ${url}`);
-        const plan = failurePlan({ status: res.status, hasMoreAttempts });
-        if (plan === "auth") throw new SourceError(`Origin refused with ${res.status}`, "AUTH_ERROR");
-        if (plan === "retry") {
-          await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
-          continue;
-        }
-        return { status: res.status, body };
+        const result = await handleBadStatus(res.status, body, url, attempt, hasMoreAttempts);
+        if (result === "retry") continue;
+        return result;
       }
       logger.debug("fetch", `OK ${res.status} for ${url}`);
       return { status: res.status, body };
     } catch (error) {
-      if (error instanceof SourceError) throw error;
-      if (error instanceof Error && error.name === "AbortError") {
-        if (timedOut && !options.signal?.aborted) {
-          logger.warn("fetch", `Timeout (${TIMEOUTS.REQUEST_TIMEOUT / 1000}s, attempt ${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for ${url}`);
-          if (timeoutPlan(attempt, TIMEOUTS.TIMEOUT_ATTEMPTS) === "retry") {
-            await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
-            continue;
-          }
-          throw new SourceError("Request timed out", "TIMEOUT");
-        }
-        throw error; // external abort: navigation away, not a failure
-      }
-      logger.warn("fetch", `Network error (attempt ${attempt + 1}/${TIMEOUTS.MAX_ATTEMPTS}) for ${url}`, error);
-      if (hasMoreAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, backoffDelay(attempt)));
-        continue;
-      }
-      throw error;
+      await handleRequestError(error, url, attempt, hasMoreAttempts, context.timedOut(), options.signal?.aborted === true);
     } finally {
-      clearTimeout(timer);
-      options.signal?.removeEventListener("abort", onExternalAbort);
+      context.cleanup();
     }
   }
 

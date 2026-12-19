@@ -79,6 +79,35 @@ async function fetchWithTimeout(url: string, init: RequestInit, signal: AbortSig
   }
 }
 
+interface AniListMedia {
+  idMal?: number | null;
+  title?: { romaji?: string | null; english?: string | null };
+  synonyms?: readonly string[];
+}
+
+async function queryAniList(title: string, signal: AbortSignal): Promise<AniListMedia | null> {
+  const res = await fetchWithTimeout(
+    ANILIST_URL,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        query: "query ($search: String) { Media(search: $search, type: ANIME) { idMal title { romaji english } synonyms } }",
+        variables: { search: title },
+      }),
+    },
+    signal,
+  );
+  if (!res.ok) return null;
+  const body = (await res.json()) as { data?: { Media?: AniListMedia | null } };
+  return body.data?.Media ?? null;
+}
+
+function mediaTitles(media: AniListMedia): string[] {
+  return [media.title?.romaji, media.title?.english, ...(media.synonyms ?? [])]
+    .filter((name): name is string => typeof name === "string");
+}
+
 async function resolveMalId(slug: string, title: string, signal: AbortSignal): Promise<number | null> {
   const key = `${MAL_KEY_PREFIX}_${slug}`;
   try {
@@ -88,31 +117,13 @@ async function resolveMalId(slug: string, title: string, signal: AbortSignal): P
     // miss would lock the slug out forever; a real title eventually arrives
     if (title.trim().length < 4) return null;
 
-    const res = await fetchWithTimeout(
-      ANILIST_URL,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          query: "query ($search: String) { Media(search: $search, type: ANIME) { idMal title { romaji english } synonyms } }",
-          variables: { search: title },
-        }),
-      },
-      signal,
-    );
-    if (!res.ok) return null;
-    const body = (await res.json()) as {
-      data?: { Media?: { idMal?: number | null; title?: { romaji?: string | null; english?: string | null }; synonyms?: readonly string[] } | null };
-    };
-    const media = body.data?.Media ?? null;
+    const media = await queryAniList(title, signal);
     const idMal = typeof media?.idMal === "number" ? media.idMal : null;
     if (media == null || idMal == null) {
       await storage.set(key, 0);
       return null;
     }
-    const candidates = [media.title?.romaji, media.title?.english, ...(media.synonyms ?? [])]
-      .filter((name): name is string => typeof name === "string");
-    if (!titleMatches(title, candidates)) {
+    if (!titleMatches(title, mediaTitles(media))) {
       logger.info("aniskip", `No confident MAL match for "${title}" (AniList offered ${idMal})`);
       await storage.set(key, 0);
       return null;

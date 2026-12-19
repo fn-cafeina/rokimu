@@ -13,6 +13,50 @@ import { CacheIndex } from "./cacheRules";
  * aborted request for empty data. Cache read/write failures are internal and
  * never propagate — they only skip the cache layer.
  */
+async function readCacheEntry<T>(
+  cacheKey: string,
+  ttl: number | undefined,
+  isValid: ((data: T) => boolean) | undefined,
+): Promise<T | null> {
+  try {
+    const cached = await storage.get<CacheEntry<T>>(cacheKey);
+    if (cached && typeof cached.expiration === "number" && Date.now() < cached.expiration) {
+      const isStale = cached.expiration - Date.now() < (ttl ?? CACHE_TTL.DEFAULT) * STALE_FRACTION;
+      if (!isStale && (isValid == null || isValid(cached.payload))) {
+        logger.debug("cache", `Hit "${cacheKey}"`);
+        return cached.payload;
+      }
+      logger.debug("cache", isStale ? `Stale "${cacheKey}", refetching` : `Invalid hit "${cacheKey}", refetching`);
+    } else {
+      logger.debug("cache", `Miss "${cacheKey}", fetching`);
+    }
+  } catch {
+    // Cache read failure only means no cached value available
+  }
+  return null;
+}
+
+async function writeCacheEntry<T>(cacheKey: string, data: T, ttl: number | undefined): Promise<void> {
+  try {
+    if (data == null) {
+      logger.debug("cache", `Null result for "${cacheKey}", skipping write`);
+      return;
+    }
+    // One serialization: the size check and the write share the same string
+    const entry: CacheEntry<T> = { payload: data, expiration: Date.now() + (ttl ?? CACHE_TTL.DEFAULT) };
+    const serialized = JSON.stringify(entry);
+    if (serialized.length <= LIMITS.CACHE_MAX_ENTRY_SIZE) {
+      await storage.setRaw(cacheKey, serialized);
+      cacheIndex.remember(cacheKey, entry.expiration);
+      if (cacheKey.startsWith(`${CACHE_PREFIXES.SEARCH}_`)) void pruneSearchCache();
+    } else {
+      logger.warn("cache", `Entry "${cacheKey}" too large (${(serialized.length / 1024).toFixed(1)}KB), skipping`);
+    }
+  } catch {
+    // Cache write failure never invalidates the fetched data
+  }
+}
+
 export async function loadCached<T>(
   cacheKey: string,
   fetchFn: (signal: AbortSignal) => Promise<T>,
@@ -25,24 +69,11 @@ export async function loadCached<T>(
 ): Promise<T> {
   const { ttl, signal, force, isValid } = options;
 
-  if (!force) {
-    try {
-      const cached = await storage.get<CacheEntry<T>>(cacheKey);
-      if (cached && typeof cached.expiration === "number" && Date.now() < cached.expiration) {
-        const isStale = cached.expiration - Date.now() < (ttl ?? CACHE_TTL.DEFAULT) * STALE_FRACTION;
-        if (!isStale && (isValid == null || isValid(cached.payload))) {
-          logger.debug("cache", `Hit "${cacheKey}"`);
-          return cached.payload;
-        }
-        logger.debug("cache", isStale ? `Stale "${cacheKey}", refetching` : `Invalid hit "${cacheKey}", refetching`);
-      } else {
-        logger.debug("cache", `Miss "${cacheKey}", fetching`);
-      }
-    } catch {
-      // Cache read failure only means no cached value available
-    }
-  } else {
+  if (force) {
     logger.debug("cache", `Force refresh for "${cacheKey}", skipping cache`);
+  } else {
+    const cached = await readCacheEntry<T>(cacheKey, ttl, isValid);
+    if (cached != null) return cached;
   }
 
   let data: T;
@@ -63,25 +94,7 @@ export async function loadCached<T>(
     throw new SourceError(`Invalid payload for ${cacheKey}`, "PARSER_ERROR");
   }
 
-  try {
-    if (data == null) {
-      logger.debug("cache", `Null result for "${cacheKey}", skipping write`);
-    } else {
-      // One serialization: the size check and the write share the same string
-      const entry: CacheEntry<T> = { payload: data, expiration: Date.now() + (ttl ?? CACHE_TTL.DEFAULT) };
-      const serialized = JSON.stringify(entry);
-      if (serialized.length <= LIMITS.CACHE_MAX_ENTRY_SIZE) {
-        await storage.setRaw(cacheKey, serialized);
-        cacheIndex.remember(cacheKey, entry.expiration);
-        if (cacheKey.startsWith(`${CACHE_PREFIXES.SEARCH}_`)) void pruneSearchCache();
-      } else {
-        logger.warn("cache", `Entry "${cacheKey}" too large (${(serialized.length / 1024).toFixed(1)}KB), skipping`);
-      }
-    }
-  } catch {
-    // Cache write failure never invalidates the fetched data
-  }
-
+  await writeCacheEntry(cacheKey, data, ttl);
   return data;
 }
 

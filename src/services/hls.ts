@@ -118,83 +118,102 @@ function parseMap(value: string, baseUrl: string): HlsInitSegment {
   };
 }
 
+interface PlaylistState {
+  targetDuration: number;
+  mediaSequence: number;
+  currentKey: HlsKey | null;
+  currentMap: HlsInitSegment | null;
+  initUri: string | null;
+  currentDuration: number | null;
+  currentRange: ByteRange | null;
+  mapRangeEnd: number;
+}
+
+/** Applies one `#EXT-X-*` header to the parser state. Returns false for other tags. */
+function applyHeader(line: string, state: PlaylistState, baseUrl: string): boolean {
+  if (line.startsWith("#EXT-X-TARGETDURATION:")) {
+    state.targetDuration = parseInt(line.slice("#EXT-X-TARGETDURATION:".length), 10) || 0;
+    return true;
+  }
+  if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
+    state.mediaSequence = parseInt(line.slice("#EXT-X-MEDIA-SEQUENCE:".length), 10) || 0;
+    return true;
+  }
+  if (line.startsWith("#EXT-X-KEY:")) {
+    state.currentKey = parseKey(line.slice("#EXT-X-KEY:".length), baseUrl);
+    return true;
+  }
+  if (line.startsWith("#EXT-X-MAP:")) {
+    const map = parseMap(line.slice("#EXT-X-MAP:".length), baseUrl);
+    // One local playlist can carry one init segment. A second one starts a
+    // decode chain the downloader cannot describe, and pointing every segment
+    // at the last init plays garbage instead of failing.
+    if (state.initUri != null && state.initUri !== map.uri) {
+      throw new SourceError("Playlist con más de un segmento init", "VIDEO_ERROR");
+    }
+    state.initUri = map.uri;
+    state.currentMap = map;
+    return true;
+  }
+  if (line.startsWith("#EXT-X-BYTERANGE:")) {
+    state.currentRange = parseByteRange(line.slice("#EXT-X-BYTERANGE:".length), state.mapRangeEnd);
+    return true;
+  }
+  if (line.startsWith("#EXTINF:")) {
+    const duration = parseFloat(line.slice("#EXTINF:".length).split(",")[0] ?? "");
+    state.currentDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+    return true;
+  }
+  return false;
+}
+
 /**
  * Media playlist only. The extractor already picked a variant, so the
  * downloader always lands on a playlist with segments.
  */
 export function parseMediaPlaylist(body: string, baseUrl: string): HlsMediaPlaylist {
   const segments: HlsSegment[] = [];
-  let targetDuration = 0;
-  let mediaSequence = 0;
-  let currentKey: HlsKey | null = null;
-  let currentMap: HlsInitSegment | null = null;
-  let initUri: string | null = null;
-  let currentDuration: number | null = null;
-  let currentRange: ByteRange | null = null;
-  let mapRangeEnd = 0;
+  const state: PlaylistState = {
+    targetDuration: 0,
+    mediaSequence: 0,
+    currentKey: null,
+    currentMap: null,
+    initUri: null,
+    currentDuration: null,
+    currentRange: null,
+    mapRangeEnd: 0,
+  };
 
   for (const rawLine of body.split("\n")) {
     const line = rawLine.trim();
     if (line === "") continue;
-
-    if (line.startsWith("#EXT-X-TARGETDURATION:")) {
-      targetDuration = parseInt(line.slice("#EXT-X-TARGETDURATION:".length), 10) || 0;
-      continue;
-    }
-    if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
-      mediaSequence = parseInt(line.slice("#EXT-X-MEDIA-SEQUENCE:".length), 10) || 0;
-      continue;
-    }
-    if (line.startsWith("#EXT-X-KEY:")) {
-      currentKey = parseKey(line.slice("#EXT-X-KEY:".length), baseUrl);
-      continue;
-    }
-    if (line.startsWith("#EXT-X-MAP:")) {
-      const map = parseMap(line.slice("#EXT-X-MAP:".length), baseUrl);
-      // One local playlist can carry one init segment. A second one starts a
-      // decode chain the downloader cannot describe, and pointing every segment
-      // at the last init plays garbage instead of failing.
-      if (initUri != null && initUri !== map.uri) {
-        throw new SourceError("Playlist con más de un segmento init", "VIDEO_ERROR");
-      }
-      initUri = map.uri;
-      currentMap = map;
-      continue;
-    }
-    if (line.startsWith("#EXT-X-BYTERANGE:")) {
-      currentRange = parseByteRange(line.slice("#EXT-X-BYTERANGE:".length), mapRangeEnd);
-      continue;
-    }
-    if (line.startsWith("#EXTINF:")) {
-      const duration = parseFloat(line.slice("#EXTINF:".length).split(",")[0] ?? "");
-      currentDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
-      continue;
-    }
+    if (applyHeader(line, state, baseUrl)) continue;
     if (line.startsWith("#")) continue;
+    if (state.currentDuration == null) continue;
 
-    if (currentDuration == null) continue;
-
-    const sequence = mediaSequence + segments.length;
+    const sequence = state.mediaSequence + segments.length;
     // A byterange without offset starts where the previous one ended
-    const range = currentRange;
-    if (range != null) mapRangeEnd = range.offset + range.length;
+    const range = state.currentRange;
+    if (range != null) state.mapRangeEnd = range.offset + range.length;
 
     segments.push({
       uri: resolveUri(line, baseUrl),
-      duration: currentDuration,
+      duration: state.currentDuration,
       sequence,
-      key: currentKey,
+      key: state.currentKey,
       range,
     });
-    currentDuration = null;
-    currentRange = null;
+    state.currentDuration = null;
+    state.currentRange = null;
   }
 
   return {
-    targetDuration: targetDuration > 0 ? targetDuration : Math.ceil(Math.max(0, ...segments.map((s) => s.duration))),
-    mediaSequence,
+    targetDuration: state.targetDuration > 0
+      ? state.targetDuration
+      : Math.ceil(Math.max(0, ...segments.map((s) => s.duration))),
+    mediaSequence: state.mediaSequence,
     segments,
-    initSegment: currentMap,
+    initSegment: state.currentMap,
   };
 }
 
