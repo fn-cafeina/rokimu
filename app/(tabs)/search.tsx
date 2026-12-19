@@ -2,6 +2,7 @@ import { AnimeCard } from "@/components/anime/AnimeCard";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { GridSkeleton } from "@/components/search/GridSkeleton";
 import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
+import { AppRefreshControl } from "@/components/ui/AppRefreshControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import type { Anime } from "@/types";
@@ -136,8 +137,12 @@ function SearchScreenContent() {
             keyboardDismissMode="on-drag"
             onEndReached={handleEndReached}
             onEndReachedThreshold={0.5}
-            refreshing={hasQuery ? isLoading : homeResource.status === "loading"}
-            onRefresh={hasQuery ? retrySearch : () => void fetchCatalog(true)}
+            refreshControl={
+              <AppRefreshControl
+                refreshing={hasQuery ? isLoading : homeResource.status === "loading"}
+                onRefresh={hasQuery ? retrySearch : () => void fetchCatalog(true)}
+              />
+            }
           />
         )}
       </View>

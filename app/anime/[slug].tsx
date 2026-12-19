@@ -3,6 +3,7 @@ import { AnimeDetailsHeader } from "@/components/anime/AnimeDetailsHeader";
 import { EpisodeSheetModal } from "@/components/anime/AnimeEpisodeModal";
 import { EpisodeRangeSelector } from "@/components/anime/EpisodeRangeSelector";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { AppRefreshControl } from "@/components/ui/AppRefreshControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { DetailTopBar } from "@/components/anime/DetailTopBar";
@@ -138,8 +139,7 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                 ItemSeparatorComponent={RowSeparator}
                 contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
                 showsVerticalScrollIndicator={false}
-                refreshing={isRefreshing}
-                onRefresh={refresh}
+                refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={refresh} />}
                 ListHeaderComponent={
                   <>
                     <DetailTopBar anime={anime} onBack={navigateBack} />
