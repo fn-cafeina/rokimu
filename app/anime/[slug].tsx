@@ -3,6 +3,7 @@ import { AnimeDetailsHeader } from "@/components/anime/AnimeDetailsHeader";
 import { EpisodeSheetModal } from "@/components/anime/AnimeEpisodeModal";
 import { EpisodeRangeSelector } from "@/components/anime/EpisodeRangeSelector";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { DetailTopBar } from "@/components/anime/DetailTopBar";
 import { DetailSkeleton } from "@/components/anime/DetailSkeleton";
@@ -15,7 +16,6 @@ import { WATCHED_THRESHOLD, calcProgress, collectEpisodeProgress, pickCtaEpisode
 import { TAB_BAR_OFFSET } from "@/utils/layout";
 import { orderEpisodes } from "@/hooks/episodePagination";
 
-import Feather from "@expo/vector-icons/Feather";
 import { useLocalSearchParams } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { memo, useCallback, useMemo } from "react";
@@ -136,7 +136,7 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                 keyExtractor={(item: Episode) => item.id}
                 renderItem={renderEpisode}
                 ItemSeparatorComponent={RowSeparator}
-                contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom }}
+                contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
                 showsVerticalScrollIndicator={false}
                 refreshing={isRefreshing}
                 onRefresh={refresh}
@@ -162,10 +162,10 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                   </>
                 }
                 ListEmptyComponent={
-                  <View className="items-center pt-20 px-5">
-                    <Feather name="frown" size={48} color="#404040" />
-                    <Text className="mt-4 max-w-[300px] text-center text-sm text-neutral-500">Este anime aún no tiene episodios disponibles. Vuelve más tarde para comprobarlo.</Text>
-                  </View>
+                  <EmptyState
+                    title="Sin episodios"
+                    subtitle="Este anime aún no tiene episodios disponibles. Vuelve más tarde para comprobarlo."
+                  />
                 }
               />
 
