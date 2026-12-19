@@ -161,9 +161,9 @@ export function UpdateModal() {
             {phase === "installing" && "Preparando instalación"}
             {phase === "error" && "No se pudo actualizar"}
           </Text>
-          {canDismiss && (
+          {canDismiss ? (
             <Feather name="x" size={20} color="#a3a3a3" onPress={onClose} />
-          )}
+          ) : null}
         </View>
         {body}
         {actions != null ? (

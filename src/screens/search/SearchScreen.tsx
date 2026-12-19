@@ -110,19 +110,19 @@ function SearchScreenContent() {
       </View>
 
       <View className="flex-1 bg-black px-5">
-        {gridLoading && (
+        {gridLoading ? (
           // Same box as the FlashList, minus the tab bar strip: whole rows only
           <View className="flex-1" style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}>
             <GridSkeleton />
           </View>
-        )}
-        {!gridLoading && gridFailed && (
+        ) : null}
+        {!gridLoading && gridFailed ? (
           hasQuery ? (
             <ErrorState title="No se pudo buscar" error={error} onRetry={retrySearch} />
           ) : (
             <ErrorState title="No se pudo cargar el catálogo" error={catalogError} onRetry={() => void fetchCatalog(true)} />
           )
-        )}
+        ) : null}
         {!gridLoading && !gridFailed && (
           <FlashList
             ref={listRef}
@@ -171,7 +171,7 @@ function SearchScreenContent() {
 
       {/* Overlay, not a list footer: the footer sits a screen below the trigger,
           so the spinner only showed when the user kept scrolling past the end */}
-      {isLoadingMore && (
+      {isLoadingMore ? (
         <View
           className="absolute left-0 right-0 items-center"
           style={{ bottom: TAB_BAR_OFFSET + insets.bottom + 8 }}
@@ -181,7 +181,7 @@ function SearchScreenContent() {
             <ActivityIndicator size="small" color={ACCENT_COLOR} />
           </View>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }

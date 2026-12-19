@@ -35,12 +35,14 @@ interface EpisodeRowProps {
 }
 
 const EpisodeRow = memo(function EpisodeRow({ slug, episode, entry, onPress, onDownload }: EpisodeRowProps) {
-  const hasProgress = entry != null && (entry.progress ?? 0) > 0 && (entry.duration ?? 0) > 0;
-  const pct = hasProgress ? calcProgress(entry!.progress, entry!.duration) : 0;
+  const progress = entry?.progress ?? 0;
+  const duration = entry?.duration ?? 0;
+  const hasProgress = progress > 0 && duration > 0;
+  const pct = hasProgress ? calcProgress(progress, duration) : 0;
   const isWatched = pct >= WATCHED_THRESHOLD;
   // A finished episode fills the bar; the row itself stays plain,
   // so the bar is the only thing that reports the progress
-  const barProgress = isWatched ? entry!.duration : entry?.progress;
+  const barProgress = isWatched ? duration : progress;
 
   return (
     <AnimatedPressable onPress={() => onPress(episode)}>
@@ -55,9 +57,9 @@ const EpisodeRow = memo(function EpisodeRow({ slug, episode, entry, onPress, onD
             />
           </View>
         </View>
-        {hasProgress && (
-          <ProgressBar progress={barProgress} duration={entry!.duration} />
-        )}
+        {hasProgress ? (
+          <ProgressBar progress={barProgress} duration={duration} />
+        ) : null}
       </View>
     </AnimatedPressable>
   );
@@ -129,7 +131,7 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
 
   return (
     <View className="flex-1 bg-black">
-      {showContent && (
+      {showContent ? (
         <Animated.View style={[{ flex: 1 }, contentStyle]}>
           <View className="flex-1 bg-black">
               <FlashList
@@ -144,7 +146,7 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                   <>
                     <DetailTopBar anime={anime} onBack={navigateBack} />
                     <AnimeDetailsHeader
-                      anime={anime!}
+                      anime={anime}
                       relations={anime?.relations ?? null}
                       isExpanded={isExpanded}
                       setIsExpanded={setIsExpanded}
@@ -185,12 +187,12 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
               />
             </View>
         </Animated.View>
-      )}
-      {(keepSkeleton || !showContent) && (
+      ) : null}
+      {keepSkeleton || !showContent ? (
         <Animated.View style={[StyleSheet.absoluteFill, skeletonStyle]}>
           <DetailSkeleton topBar={<DetailTopBar anime={anime} onBack={navigateBack} />} />
         </Animated.View>
-      )}
+      ) : null}
     </View>
   );
 });

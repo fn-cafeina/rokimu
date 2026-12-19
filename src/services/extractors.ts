@@ -406,7 +406,9 @@ export function parseMaster(body: string, baseUrl: string): MasterVariant[] {
     if (t.startsWith("#EXT-X-STREAM-INF:")) {
       const h = t.match(/RESOLUTION=(\d+)x(\d+)/);
       const b = t.match(/BANDWIDTH=(\d+)/);
-      info = { height: h ? parseInt(h[2]!, 10) : 0, bw: b ? parseInt(b[1]!, 10) : 0 };
+      const height = h?.[2];
+      const bw = b?.[1];
+      info = { height: height != null ? parseInt(height, 10) : 0, bw: bw != null ? parseInt(bw, 10) : 0 };
     } else if (t !== "" && !t.startsWith("#") && info) {
       const url = t.startsWith("http") ? t : new URL(t, baseUrl).href;
       result.push({

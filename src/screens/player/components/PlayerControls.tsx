@@ -148,7 +148,7 @@ export function PlayerControls({
     <View className="absolute inset-0" style={{ elevation: 10 }}>
       <Pressable className="absolute inset-0" onPress={toggle} />
 
-      {!showCountdown && (
+      {!showCountdown ? (
         <>
           {activeSkip != null && (
             <AnimatedPressable
@@ -272,9 +272,9 @@ export function PlayerControls({
             </View>
           </Animated.View>
         </>
-      )}
+      ) : null}
 
-      {showCountdown && (
+      {showCountdown ? (
         <View className="absolute inset-0" style={{ zIndex: 20, elevation: 20, backgroundColor: "rgba(0,0,0,0.85)" }}>
           <View className="flex-1 items-center justify-center">
             <View className="w-72 bg-neutral-900 rounded-lg border border-neutral-800 overflow-hidden">
@@ -314,7 +314,7 @@ export function PlayerControls({
             </View>
           </View>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }

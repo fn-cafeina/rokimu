@@ -33,14 +33,18 @@ assert.deepEqual(
 
 const midEpisode = collectEpisodeProgress(ordered, [entry("2", 0.4, 10)], SLUG);
 assert.equal(midEpisode.length, 1);
-assert.equal(midEpisode[0]!.index, 1);
-assert.equal(isWatched(midEpisode[0]!), false);
+const [mid] = midEpisode;
+assert.ok(mid != null);
+assert.equal(mid.index, 1);
+assert.equal(isWatched(mid), false);
 
 // Half way keeps the CTA on the episode being watched
 assert.equal(pickCtaEpisode(ordered, midEpisode)?.episode.number, "2");
 
 const finished = collectEpisodeProgress(ordered, [entry("2", 1, 10)], SLUG);
-assert.equal(isWatched(finished[0]!), true);
+const [done] = finished;
+assert.ok(done != null);
+assert.equal(isWatched(done), true);
 
 // A finished episode hands the CTA to the next one, not to itself
 assert.equal(pickCtaEpisode(ordered, finished)?.episode.number, "3");

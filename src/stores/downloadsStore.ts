@@ -246,8 +246,9 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       (record) => downloadKey(record.slug, record.number, record.language),
     );
     for (const index of adopt) {
-      const folder = folders[index]!;
-      const record = folder.record!;
+      const folder = folders[index];
+      const record = folder?.record;
+      if (folder == null || record == null) continue;
       const key = downloadKey(record.slug, record.number, record.language);
       kept[key] = {
         ...record,
@@ -261,7 +262,8 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       logger.info("download", `Adopted ${key}: the index had lost it`);
     }
     for (const index of drop) {
-      deleteDownloadFolder(folders[index]!.dirUri);
+      const folder = folders[index];
+      if (folder != null) deleteDownloadFolder(folder.dirUri);
     }
     if (adopt.length > 0 || drop.length > 0) persist(kept);
 

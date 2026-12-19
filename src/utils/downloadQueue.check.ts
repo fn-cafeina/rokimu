@@ -34,12 +34,14 @@ assert.deepEqual(resumeTargets([entry({ status: "error" })]), []);
 // A resumed target keeps its language, so the worker finds the same entry
 const [resumed] = resumeTargets([entry()]);
 assert.equal(resumed?.language, "Latino");
-assert.equal(downloadKey(resumed!.slug, resumed!.number, resumed!.language), downloadKey("one-piece", "1", "Latino"));
-assert.equal(resumed?.title, "One Piece");
+assert.ok(resumed != null);
+assert.equal(downloadKey(resumed.slug, resumed.number, resumed.language), downloadKey("one-piece", "1", "Latino"));
+assert.equal(resumed.title, "One Piece");
 
 // A default-language entry resumes under the default key
 const [plain] = resumeTargets([entry({ language: null })]);
-assert.equal(downloadKey(plain!.slug, plain!.number, plain!.language), "one-piece_1_default");
+assert.ok(plain != null);
+assert.equal(downloadKey(plain.slug, plain.number, plain.language), "one-piece_1_default");
 
 // Any status means the anime is on the device
 assert.equal(hasDownloadFor([entry({ status: "queued" })], "one-piece"), true);

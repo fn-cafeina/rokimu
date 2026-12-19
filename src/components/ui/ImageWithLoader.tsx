@@ -29,11 +29,11 @@ export const ImageWithLoader = ({
           onError={() => { setFailedUri(uri); }}
         />
       ) : null}
-      {hasError && (
+      {hasError ? (
         <View className="absolute inset-0 items-center justify-center">
           <Text className="text-sm text-neutral-500">{errorText}</Text>
         </View>
-      )}
+      ) : null}
     </View>
   );
 };

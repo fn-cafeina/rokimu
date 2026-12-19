@@ -120,6 +120,6 @@ export function filterSummary(filter: BrowseFilter): string | null {
   if (status != null) labels.push(status.label);
   if (filter.year != null) labels.push(String(filter.year));
   if (labels.length === 0) return null;
-  if (labels.length === 1) return labels[0]!;
+  if (labels.length === 1) return labels[0] ?? null;
   return `${labels.length} filtros`;
 }

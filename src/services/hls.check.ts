@@ -7,6 +7,17 @@ import {
 
 const BASE = "https://cdn.example.com/hls/ep1/index.m3u8";
 
+function segmentAt(playlist: ReturnType<typeof parseMediaPlaylist>, index: number) {
+  const segment = playlist.segments[index];
+  assert.ok(segment != null, `segment ${index} exists`);
+  return segment;
+}
+
+function initAt(playlist: ReturnType<typeof parseMediaPlaylist>) {
+  assert.ok(playlist.initSegment != null, "init segment exists");
+  return playlist.initSegment;
+}
+
 const plain = `#EXTM3U
 #EXT-X-VERSION:3
 #EXT-X-TARGETDURATION:10
@@ -24,13 +35,13 @@ seg-1.ts
   assert.equal(playlist.targetDuration, 10);
   assert.equal(playlist.mediaSequence, 7);
   assert.equal(playlist.segments.length, 2);
-  assert.equal(playlist.segments[0]!.uri, "https://cdn.example.com/hls/ep1/seg-0.ts");
-  assert.equal(playlist.segments[0]!.duration, 9.5);
-  assert.equal(playlist.segments[0]!.sequence, 7);
-  assert.equal(playlist.segments[1]!.sequence, 8);
-  assert.equal(playlist.segments[0]!.key, null);
+  assert.equal(segmentAt(playlist, 0).uri, "https://cdn.example.com/hls/ep1/seg-0.ts");
+  assert.equal(segmentAt(playlist, 0).duration, 9.5);
+  assert.equal(segmentAt(playlist, 0).sequence, 7);
+  assert.equal(segmentAt(playlist, 1).sequence, 8);
+  assert.equal(segmentAt(playlist, 0).key, null);
   assert.equal(playlist.initSegment, null);
-  assert.equal(playlist.segments[0]!.range, null);
+  assert.equal(segmentAt(playlist, 0).range, null);
 }
 
 // Absolute segment URLs survive resolution untouched
@@ -39,7 +50,7 @@ seg-1.ts
     "#EXTM3U\n#EXTINF:4,\nhttps://other.example.net/a.ts\n",
     BASE,
   );
-  assert.equal(playlist.segments[0]!.uri, "https://other.example.net/a.ts");
+  assert.equal(segmentAt(playlist, 0).uri, "https://other.example.net/a.ts");
 }
 
 // AES-128 with an explicit IV, key URI relative to the playlist
@@ -54,19 +65,22 @@ seg-a.ts
 seg-b.ts
 `;
   const playlist = parseMediaPlaylist(body, BASE);
-  const key = playlist.segments[0]!.key;
+  const key = segmentAt(playlist, 0).key;
   assert.ok(key);
   assert.equal(key.uri, "https://cdn.example.com/hls/keys/k1.bin");
-  assert.deepEqual([...key.iv!], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-  assert.equal(playlist.segments[1]!.key, null);
+  assert.ok(key.iv != null);
+  assert.deepEqual([...key.iv], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+  assert.equal(segmentAt(playlist, 1).key, null);
 }
 
 // Key without IV: derived from the media sequence
 {
   const body = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:258\n#EXT-X-KEY:METHOD=AES-128,URI=\"k.bin\"\n#EXTINF:6,\nseg.ts\n";
   const playlist = parseMediaPlaylist(body, BASE);
-  assert.equal(playlist.segments[0]!.key!.iv, null);
-  const iv = sequenceIv(playlist.segments[0]!.sequence);
+  const firstKey = segmentAt(playlist, 0).key;
+  assert.ok(firstKey != null);
+  assert.equal(firstKey.iv, null);
+  const iv = sequenceIv(segmentAt(playlist, 0).sequence);
   assert.deepEqual([...iv], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2]);
 }
 
@@ -82,8 +96,8 @@ seg.ts
 seg.ts
 `;
   const playlist = parseMediaPlaylist(body, BASE);
-  assert.deepEqual(playlist.segments[0]!.range, { length: 1000, offset: 0 });
-  assert.deepEqual(playlist.segments[1]!.range, { length: 500, offset: 1000 });
+  assert.deepEqual(segmentAt(playlist, 0).range, { length: 1000, offset: 0 });
+  assert.deepEqual(segmentAt(playlist, 1).range, { length: 500, offset: 1000 });
 }
 
 // fMP4 init segment, with its own byterange
@@ -96,11 +110,11 @@ seg.ts
 seg.m4s
 `;
   const playlist = parseMediaPlaylist(body, BASE);
-  assert.equal(playlist.initSegment!.uri, "https://cdn.example.com/hls/ep1/init.mp4");
-  assert.deepEqual(playlist.initSegment!.range, { length: 700, offset: 0 });
+  assert.equal(initAt(playlist).uri, "https://cdn.example.com/hls/ep1/init.mp4");
+  assert.deepEqual(initAt(playlist).range, { length: 700, offset: 0 });
   // The first segment without an offset continues after the previous segment,
   // never after the init byterange
-  assert.deepEqual(playlist.segments[0]!.range, { length: 900, offset: 0 });
+  assert.deepEqual(segmentAt(playlist, 0).range, { length: 900, offset: 0 });
 }
 
 // A second init segment starts a decode chain the local playlist cannot express:
@@ -131,7 +145,7 @@ b.m4s
 `;
   const playlist = parseMediaPlaylist(body, BASE);
   assert.equal(playlist.segments.length, 2);
-  assert.equal(playlist.initSegment!.uri, "https://cdn.example.com/hls/ep1/init.mp4");
+  assert.equal(initAt(playlist).uri, "https://cdn.example.com/hls/ep1/init.mp4");
 }
 
 // SAMPLE-AES and friends cannot be downloaded, and must say so

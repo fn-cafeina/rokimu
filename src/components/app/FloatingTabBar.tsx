@@ -78,9 +78,9 @@ export function FloatingTabBar({
               {route.name === "settings" ? (
                 <View className="relative">
                   <Feather name={iconName} size={20} color={color} />
-                  {updateCheckEnabled && updateAvailable && (
+                  {updateCheckEnabled && updateAvailable != null ? (
                     <View className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-purple-400" />
-                  )}
+                  ) : null}
                 </View>
               ) : (
                 <Feather name={iconName} size={20} color={color} />

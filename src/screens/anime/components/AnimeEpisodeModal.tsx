@@ -270,7 +270,7 @@ export const EpisodeSheetModal = ({
       onClose={onClose}
       title={`Episodio ${episode?.number ?? ""}`}
       rows={rows}
-      showSkeletons={isLoading && servers.length === 0}
+      showSkeletons={isLoading ? servers.length === 0 : false}
       error={error}
       isOffline={isOffline}
       onRetry={onRetry}

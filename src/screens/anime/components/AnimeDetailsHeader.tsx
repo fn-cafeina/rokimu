@@ -157,11 +157,11 @@ export const AnimeDetailsHeader = memo(
               >
                 {anime.synopsis}
               </Text>
-              {longSynopsis && (
+              {longSynopsis ? (
                 <Text className="mt-2 text-sm font-bold leading-6 text-accent">
                   {isExpanded ? "Ver menos" : "Ver más"}
                 </Text>
-              )}
+              ) : null}
             </AnimatedPressable>
           </View>
         ) : (

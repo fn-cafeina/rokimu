@@ -119,34 +119,34 @@ export default function SettingsScreen() {
                   Buscar actualización
                 </Text>
                 <View className="h-[18px] justify-center mt-0.5">
-                  {checkingForUpdates && (
+                  {checkingForUpdates ? (
                     <Text className="text-xs font-semibold tracking-wide text-neutral-500">
                       Buscando...
                     </Text>
-                  )}
-                  {!checkingForUpdates && lastCheckError && (
+                  ) : null}
+                  {!checkingForUpdates && lastCheckError ? (
                     <Text className="text-xs font-semibold tracking-wide text-red-400/70">
                       {lastCheckError}
                     </Text>
-                  )}
-                  {!checkingForUpdates && !lastCheckError && updateAvailable && (
+                  ) : null}
+                  {!checkingForUpdates && !lastCheckError && updateAvailable ? (
                     <Text className="text-xs font-semibold tracking-wide text-accent">
                       v{updateAvailable} disponible
                     </Text>
-                  )}
-                  {!checkingForUpdates && !lastCheckError && !updateAvailable && appVersion && checkSettled && (
+                  ) : null}
+                  {!checkingForUpdates && !lastCheckError && !updateAvailable && appVersion && checkSettled ? (
                     <Text className="text-xs font-semibold tracking-wide text-emerald-400">
                       Estás al día
                     </Text>
-                  )}
-                  {!checkingForUpdates && !lastCheckError && !updateAvailable && !checkSettled && lastCheckedAt != null && (
+                  ) : null}
+                  {!checkingForUpdates && !lastCheckError && !updateAvailable && !checkSettled && lastCheckedAt != null ? (
                     <Text className="text-xs font-semibold tracking-wide text-neutral-500">
                       {`Última búsqueda: ${formatLastCheck(lastCheckedAt)}`}
                     </Text>
-                  )}
+                  ) : null}
                 </View>
               </View>
-              {!checkingForUpdates && !lastCheckError && updateAvailable && (
+              {!checkingForUpdates && !lastCheckError && updateAvailable ? (
                 <AnimatedPressable
                   onPress={handleDownloadUpdate}
                   className="flex-row items-center gap-1 ml-auto flex-shrink-0"
@@ -156,7 +156,7 @@ export default function SettingsScreen() {
                   </Text>
                   <Feather name="arrow-right" size={11} color={ACCENT_COLOR} />
                 </AnimatedPressable>
-              )}
+              ) : null}
             </AnimatedPressable>
           </View>
 
