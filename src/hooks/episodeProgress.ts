@@ -1,5 +1,5 @@
-import type { Episode, HistoryItem } from "@/types";
-import { findHistoryEntry } from "@/utils/history";
+import type { Episode, HistoryItem } from '@/types';
+import { findHistoryEntry } from '@/utils/history';
 
 export function calcProgress(progress?: number | null, duration?: number | null): number {
   if (progress != null && duration != null && duration > 0) {

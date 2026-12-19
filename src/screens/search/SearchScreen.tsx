@@ -1,12 +1,12 @@
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { useSearchScreen } from "@/hooks/useSearchScreen";
-import { useCatalogStore } from "@/stores/catalogStore";
-import { EMPTY_FILTER, filterSummary } from "@/config/browse";
-import { deriveView } from "@/utils/resource";
-import { useCallback, useEffect } from "react";
-import { View } from "react-native";
-import { SearchTopBar } from "./components/SearchTopBar";
-import { EmptyResultsOverlay, LoadingMorePill, SearchResults } from "./components/SearchResults";
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { useSearchScreen } from '@/hooks/useSearchScreen';
+import { useCatalogStore } from '@/stores/catalogStore';
+import { EMPTY_FILTER, filterSummary } from '@/config/browse';
+import { deriveView } from '@/utils/resource';
+import { useCallback, useEffect } from 'react';
+import { View } from 'react-native';
+import { SearchTopBar } from './components/SearchTopBar';
+import { EmptyResultsOverlay, LoadingMorePill, SearchResults } from './components/SearchResults';
 
 function SearchScreenContent() {
   const { searchTerm, searchAnimes, isLoading, isPending, error, hasQuery, handleTextChange, resetSearch, retrySearch } = useSearchScreen();
@@ -22,7 +22,7 @@ function SearchScreenContent() {
   const isLoadingMore = useCatalogStore((s) => s.isLoadingMore);
   const homeResource = useCatalogStore((s) => s.resource);
   const catalogView = deriveView(homeResource, catalogQuery);
-  const catalogError = homeResource.status === "error" ? homeResource.error : null;
+  const catalogError = homeResource.status === 'error' ? homeResource.error : null;
 
   const summary = filterSummary(filter);
 
@@ -39,12 +39,12 @@ function SearchScreenContent() {
   }, [hasQuery, loadMore]);
 
   const grid = hasQuery ? searchAnimes : catalog;
-  const gridLoading = hasQuery ? isPending && grid.length === 0 : catalogView === "skeleton";
-  const gridFailed = hasQuery ? error != null && grid.length === 0 : catalogView === "error";
-  const refreshing = hasQuery ? isLoading : homeResource.status === "loading";
+  const gridLoading = hasQuery ? isPending && grid.length === 0 : catalogView === 'skeleton';
+  const gridFailed = hasQuery ? error != null && grid.length === 0 : catalogView === 'error';
+  const refreshing = hasQuery ? isLoading : homeResource.status === 'loading';
 
   return (
-    <View className="flex-1 bg-black">
+    <View className='flex-1 bg-black'>
       <SearchTopBar
         searchTerm={searchTerm}
         onChangeText={handleTextChange}

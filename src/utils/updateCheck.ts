@@ -23,14 +23,14 @@ export const EMPTY_CHECK: StoredCheck = {
 };
 
 function isStringOrNull(value: unknown): value is string | null {
-  return value === null || typeof value === "string";
+  return value === null || typeof value === 'string';
 }
 
 /** Anything unreadable falls back to a full check, never to a stale update. */
 export function parseStoredCheck(raw: unknown): StoredCheck | null {
-  if (typeof raw !== "object" || raw == null) return null;
+  if (typeof raw !== 'object' || raw == null) return null;
   const record = raw as Record<string, unknown>;
-  if (typeof record.checkedAt !== "number" || !Number.isFinite(record.checkedAt)) return null;
+  if (typeof record.checkedAt !== 'number' || !Number.isFinite(record.checkedAt)) return null;
   if (!isStringOrNull(record.etag) || !isStringOrNull(record.tag) || !isStringOrNull(record.apkUrl)) {
     return null;
   }
@@ -48,7 +48,7 @@ export interface UpdateCheckData {
 }
 
 function parseVersion(v: string): number[] {
-  return v.split(".").map((n) => parseInt(n, 10) || 0);
+  return v.split('.').map((n) => parseInt(n, 10) || 0);
 }
 
 export function isNewer(latest: string, current: string): boolean {
@@ -67,6 +67,6 @@ export function isNewer(latest: string, current: string): boolean {
 export function dataFromStored(value: StoredCheck, current: string): UpdateCheckData | null {
   if (value.tag == null || value.apkUrl == null) return null;
   // Prereleases and downgrades never reach the user
-  if (value.tag.includes("-") || !isNewer(value.tag, current)) return null;
+  if (value.tag.includes('-') || !isNewer(value.tag, current)) return null;
   return { updateAvailable: value.tag, apkUrl: value.apkUrl };
 }

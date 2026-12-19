@@ -1,8 +1,8 @@
-import { router } from "expo-router";
+import { router } from 'expo-router';
 
 const Routes = {
   ANIME: (slug: string) => `/anime/${slug}` as const,
-  PLAYER: "/player",
+  PLAYER: '/player',
 };
 
 // Covers a deliberate human double-tap (~300-500ms) plus the slide transition
@@ -11,11 +11,11 @@ const NAVIGATION_LOCK_MS = 600;
 // right after the lock expires must not stack a second details screen
 const DUPLICATE_ROUTE_MS = 1000;
 let navigationLockedUntil = 0;
-let lastPushedKey = "";
+let lastPushedKey = '';
 let lastPushedAt = 0;
 
 function pushKey(path: string | object): string {
-  return typeof path === "string" ? path : JSON.stringify(path);
+  return typeof path === 'string' ? path : JSON.stringify(path);
 }
 
 function debouncedNavigate(path: string | object, replace = false) {

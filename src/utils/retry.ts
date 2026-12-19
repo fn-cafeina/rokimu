@@ -1,6 +1,6 @@
-import { logger } from "./logger";
-import { isAuthError, toAppError } from "./errors";
-import { TIMEOUTS } from "@/config/cache";
+import { logger } from './logger';
+import { isAuthError, toAppError } from './errors';
+import { TIMEOUTS } from '@/config/cache';
 
 // Full-jitter exponential backoff (AWS-style): random within [floor, min(max, base * 2^attempt))
 // Floor keeps ladder retries off a closed gate on slow networks instead of hammering it instantly
@@ -35,9 +35,9 @@ export async function withAuthRetry<T>(
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (signal?.aborted || isAborted?.()) {
-      logger.debug(tag, "Aborted before attempt, stopping ladder");
-      const abort = new Error("aborted");
-      abort.name = "AbortError";
+      logger.debug(tag, 'Aborted before attempt, stopping ladder');
+      const abort = new Error('aborted');
+      abort.name = 'AbortError';
       throw abort;
     }
     const startedAt = Date.now();

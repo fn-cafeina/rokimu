@@ -1,21 +1,21 @@
-import { Directory, File } from "expo-file-system";
-import type { AppError, VideoServer } from "@/types";
-import { fetchSkipTimesCached } from "./aniskip";
-import { SourceError, isCancelled } from "@/utils/errors";
-import { withAuthRetry } from "@/utils/retry";
-import { logger } from "@/utils/logger";
-import { orderServers } from "@/utils/serverOrder";
-import type { FolderRecord } from "@/utils/downloadQueue";
-import { useSettingsStore } from "@/stores/settingsStore";
-import { source } from "./source";
-import { canResumeFolder, markerFor } from "./downloadResume";
+import { Directory, File } from 'expo-file-system';
+import type { AppError, VideoServer } from '@/types';
+import { fetchSkipTimesCached } from './aniskip';
+import { SourceError, isCancelled } from '@/utils/errors';
+import { withAuthRetry } from '@/utils/retry';
+import { logger } from '@/utils/logger';
+import { orderServers } from '@/utils/serverOrder';
+import type { FolderRecord } from '@/utils/downloadQueue';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { source } from './source';
+import { canResumeFolder, markerFor } from './downloadResume';
 import {
   buildLocalPlaylist,
   parseMediaPlaylist,
   sequenceIv,
   type HlsMediaPlaylist,
   type HlsSegment,
-} from "./hls";
+} from './hls';
 import {
   FORMAT_MARKER,
   META_FILE,
@@ -23,14 +23,14 @@ import {
   deleteEpisodeDownload,
   episodeDir,
   segmentFileName,
-} from "./downloadPaths";
+} from './downloadPaths';
 import {
   downloadInit,
   downloadSegment,
   fetchBytes,
   fetchText,
   type SegmentStats,
-} from "./downloadTransfer";
+} from './downloadTransfer';
 
 // OkHttp, behind expo-file-system, allows 5 requests per host
 const MAX_WORKERS = 5;
@@ -69,9 +69,9 @@ async function pickStream(
   // not turn a download into an error
   const servers = await withAuthRetry(
     () => source.getEpisodeServers(target.slug, target.number, { signal }),
-    { signal, tag: "download" },
+    { signal, tag: 'download' },
   );
-  if (servers.length === 0) throw new SourceError("No hay servidor disponible", "VIDEO_ERROR");
+  if (servers.length === 0) throw new SourceError('No hay servidor disponible', 'VIDEO_ERROR');
   // The user's preferred server jumps the queue so a dead default never costs
   // its timeout; the rest keep the site's order for the fallback ladder
   const ordered = orderServers(servers, useSettingsStore.getState().preferredServer);
@@ -81,32 +81,32 @@ async function pickStream(
   const candidates =
     target.language != null ? ordered.filter((s) => s.language === target.language) : ordered;
   if (candidates.length === 0) {
-    throw new SourceError(`No hay servidor en ${target.language} para este episodio`, "VIDEO_ERROR");
+    throw new SourceError(`No hay servidor en ${target.language} para este episodio`, 'VIDEO_ERROR');
   }
 
   // One dead server must not kill the download while another of the same
   // language survives: each candidate gets a full resolve-and-parse before
   // the next one is tried
-  let lastError: unknown = new SourceError("No se pudo resolver el stream", "VIDEO_ERROR");
+  let lastError: unknown = new SourceError('No se pudo resolver el stream', 'VIDEO_ERROR');
   for (const server of candidates) {
     try {
       const resolved = await withAuthRetry(
         () => source.resolveStreamUrl(server.url, { signal }),
-        { signal, tag: "download" },
+        { signal, tag: 'download' },
       );
-      if (resolved == null) throw new SourceError("No se pudo resolver el stream", "VIDEO_ERROR");
+      if (resolved == null) throw new SourceError('No se pudo resolver el stream', 'VIDEO_ERROR');
       const headers = resolved.headers ?? {};
-      logger.info("download", `Resolving playlist for ${target.slug} ep ${target.number}`);
+      logger.info('download', `Resolving playlist for ${target.slug} ep ${target.number}`);
       const body = await fetchText(resolved.url, headers, signal);
       const playlist = parseMediaPlaylist(body, resolved.url);
       if (playlist.segments.length === 0) {
-        throw new SourceError("El playlist no tiene segmentos", "VIDEO_ERROR");
+        throw new SourceError('El playlist no tiene segmentos', 'VIDEO_ERROR');
       }
       return { stream: { url: resolved.url, headers }, playlist, server };
     } catch (error) {
       if (isCancelled(error)) throw error;
       lastError = error;
-      logger.warn("download", `Server ${server.id} (${server.language}) failed, trying next`, error);
+      logger.warn('download', `Server ${server.id} (${server.language}) failed, trying next`, error);
     }
   }
   throw lastError;
@@ -139,12 +139,12 @@ async function writeFolderRecord(
   // The network is here anyway: capture the skip times now so an episode
   // played offline still offers the skip button. A failed lookup only leaves
   // the field out of the record.
-  const skip = await fetchSkipTimesCached(target.slug, target.title ?? "", target.number, { signal }).catch(() => null);
+  const skip = await fetchSkipTimesCached(target.slug, target.title ?? '', target.number, { signal }).catch(() => null);
   const record: FolderRecord = {
     slug: target.slug,
     number: target.number,
-    title: target.title ?? "",
-    image: target.image ?? "",
+    title: target.title ?? '',
+    image: target.image ?? '',
     language,
     createdAt: Date.now(),
   };
@@ -165,7 +165,7 @@ async function fetchKeyFiles(
     let request = keyRequests.get(uri);
     if (request == null) {
       request = fetchBytes(uri, headers, signal).then((bytes) => {
-        if (bytes.length !== 16) throw new SourceError("Clave AES-128 inválida", "VIDEO_ERROR");
+        if (bytes.length !== 16) throw new SourceError('Clave AES-128 inválida', 'VIDEO_ERROR');
         return bytes;
       });
       keyRequests.set(uri, request);
@@ -225,7 +225,7 @@ async function runSegmentWorkers(
   };
   await Promise.all(Array.from({ length: Math.min(MAX_WORKERS, playlist.segments.length) }, worker));
   if (failure != null) throw failure;
-  if (signal.aborted) throw new SourceError("Descarga cancelada", "NETWORK_ERROR");
+  if (signal.aborted) throw new SourceError('Descarga cancelada', 'NETWORK_ERROR');
 }
 
 function logSegmentStats(index: number, segmentsTotal: number, segmentsDone: number, stats: SegmentStats): void {
@@ -235,7 +235,7 @@ function logSegmentStats(index: number, segmentsTotal: number, segmentsDone: num
   const megabytes = stats.downloadBytes / perSegment / 1_048_576;
   const rate = stats.downloadMs > 0 ? (stats.downloadBytes / 1_048_576) / (stats.downloadMs / 1000) : 0;
   logger.debug(
-    "download",
+    'download',
     `${index + 1}/${segmentsTotal} (${segmentsDone} written), per segment: network ${Math.round(stats.downloadMs / perSegment)}ms, write ${Math.round(stats.writeMs / perSegment)}ms, ${megabytes.toFixed(2)}MB at ${rate.toFixed(2)}MB/s`,
   );
 }
@@ -278,7 +278,7 @@ export async function downloadEpisode(
 ): Promise<EpisodeDownloadResult> {
   const { stream, playlist, server } = await pickStream(target, signal);
   if (playlist.segments.length === 0) {
-    throw new SourceError("El playlist no tiene segmentos", "VIDEO_ERROR");
+    throw new SourceError('El playlist no tiene segmentos', 'VIDEO_ERROR');
   }
 
   // The folder takes the language the caller asked for, which is the same value
@@ -299,7 +299,7 @@ export async function downloadEpisode(
     bytesDone: init?.bytes ?? 0,
   };
   logger.debug(
-    "download",
+    'download',
     `${target.slug} ep ${target.number}: ${segmentsTotal} segments queued, ${Math.min(MAX_WORKERS, playlist.segments.length)} workers`,
   );
   onProgress({ segmentsDone: counters.segmentsDone, segmentsTotal, bytesDone: counters.bytesDone });
@@ -308,7 +308,7 @@ export async function downloadEpisode(
   await runSegmentWorkers(playlist, dir, stream.headers, signal, segmentsTotal, counters, onProgress);
 
   const playlistFile = await writeLocalPlaylist(dir, playlist, keyFiles, init);
-  logger.info("download", `Saved ${target.slug} ep ${target.number} (${segmentsTotal} segments)`);
+  logger.info('download', `Saved ${target.slug} ep ${target.number} (${segmentsTotal} segments)`);
 
   return {
     playlistUri: playlistFile.uri,
@@ -319,5 +319,5 @@ export async function downloadEpisode(
 
 export function toDownloadError(error: unknown): AppError {
   if (error instanceof SourceError) return { type: error.type, message: error.message };
-  return { type: "UNKNOWN", message: error instanceof Error ? error.message : "Error de descarga" };
+  return { type: 'UNKNOWN', message: error instanceof Error ? error.message : 'Error de descarga' };
 }

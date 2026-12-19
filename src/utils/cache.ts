@@ -1,11 +1,11 @@
-import type { CacheEntry, StreamUrlResult } from "@/types";
-import { CACHE_PREFIXES, CACHE_TTL, LIMITS, STALE_FRACTION } from "@/config/cache";
-import { storage } from "./storage";
-import { logger } from "./logger";
-import { isAuthError, isCancelled, CancelledError, SourceError } from "./errors";
-import { source } from "@/services/source";
-import { ANIME_SNAPSHOT_PREFIX } from "./animeSnapshot";
-import { CacheIndex } from "./cacheRules";
+import type { CacheEntry, StreamUrlResult } from '@/types';
+import { CACHE_PREFIXES, CACHE_TTL, LIMITS, STALE_FRACTION } from '@/config/cache';
+import { storage } from './storage';
+import { logger } from './logger';
+import { isAuthError, isCancelled, CancelledError, SourceError } from './errors';
+import { source } from '@/services/source';
+import { ANIME_SNAPSHOT_PREFIX } from './animeSnapshot';
+import { CacheIndex } from './cacheRules';
 
 /**
  * Read-through cache with one contract: return the payload, or throw.
@@ -20,15 +20,15 @@ async function readCacheEntry<T>(
 ): Promise<T | null> {
   try {
     const cached = await storage.get<CacheEntry<T>>(cacheKey);
-    if (cached && typeof cached.expiration === "number" && Date.now() < cached.expiration) {
+    if (cached && typeof cached.expiration === 'number' && Date.now() < cached.expiration) {
       const isStale = cached.expiration - Date.now() < (ttl ?? CACHE_TTL.DEFAULT) * STALE_FRACTION;
       if (!isStale && (isValid == null || isValid(cached.payload))) {
-        logger.debug("cache", `Hit "${cacheKey}"`);
+        logger.debug('cache', `Hit "${cacheKey}"`);
         return cached.payload;
       }
-      logger.debug("cache", isStale ? `Stale "${cacheKey}", refetching` : `Invalid hit "${cacheKey}", refetching`);
+      logger.debug('cache', isStale ? `Stale "${cacheKey}", refetching` : `Invalid hit "${cacheKey}", refetching`);
     } else {
-      logger.debug("cache", `Miss "${cacheKey}", fetching`);
+      logger.debug('cache', `Miss "${cacheKey}", fetching`);
     }
   } catch {
     // Cache read failure only means no cached value available
@@ -39,7 +39,7 @@ async function readCacheEntry<T>(
 async function writeCacheEntry<T>(cacheKey: string, data: T, ttl: number | undefined): Promise<void> {
   try {
     if (data == null) {
-      logger.debug("cache", `Null result for "${cacheKey}", skipping write`);
+      logger.debug('cache', `Null result for "${cacheKey}", skipping write`);
       return;
     }
     // One serialization: the size check and the write share the same string
@@ -50,7 +50,7 @@ async function writeCacheEntry<T>(cacheKey: string, data: T, ttl: number | undef
       cacheIndex.remember(cacheKey, entry.expiration);
       if (cacheKey.startsWith(`${CACHE_PREFIXES.SEARCH}_`)) void pruneSearchCache();
     } else {
-      logger.warn("cache", `Entry "${cacheKey}" too large (${(serialized.length / 1024).toFixed(1)}KB), skipping`);
+      logger.warn('cache', `Entry "${cacheKey}" too large (${(serialized.length / 1024).toFixed(1)}KB), skipping`);
     }
   } catch {
     // Cache write failure never invalidates the fetched data
@@ -70,7 +70,7 @@ export async function loadCached<T>(
   const { ttl, signal, force, isValid } = options;
 
   if (force) {
-    logger.debug("cache", `Force refresh for "${cacheKey}", skipping cache`);
+    logger.debug('cache', `Force refresh for "${cacheKey}", skipping cache`);
   } else {
     const cached = await readCacheEntry<T>(cacheKey, ttl, isValid);
     if (cached != null) return cached;
@@ -82,7 +82,7 @@ export async function loadCached<T>(
   } catch (e) {
     if (isCancelled(e)) throw new CancelledError();
     if (isAuthError(e)) {
-      logger.debug("cache", `Auth error for "${cacheKey}", rethrowing to ladder`);
+      logger.debug('cache', `Auth error for "${cacheKey}", rethrowing to ladder`);
     }
     throw e;
   }
@@ -90,18 +90,18 @@ export async function loadCached<T>(
   // Fresh data failing validation is a real failure (empty parse, degraded
   // payload): throw instead of handing every caller a payload it must judge
   if (data != null && isValid != null && !isValid(data)) {
-    logger.warn("cache", `Invalid fresh result for "${cacheKey}", failing`);
-    throw new SourceError(`Invalid payload for ${cacheKey}`, "PARSER_ERROR");
+    logger.warn('cache', `Invalid fresh result for "${cacheKey}", failing`);
+    throw new SourceError(`Invalid payload for ${cacheKey}`, 'PARSER_ERROR');
   }
 
   await writeCacheEntry(cacheKey, data, ttl);
   return data;
 }
 
-const SOURCE_VERSION_KEY = "source_version";
+const SOURCE_VERSION_KEY = 'source_version';
 // Bump when the parsed payload shape changes shape across sources: the boot
 // purge wipes every cached entry the new parser cannot read
-const SOURCE_VERSION = "animeav1-1";
+const SOURCE_VERSION = 'animeav1-1';
 
 /**
  * A source change invalidates every cached payload at once: cards, details,
@@ -116,7 +116,7 @@ export async function purgeSourceCache(): Promise<void> {
   await Promise.all(keys.map((key) => storage.remove(key)));
   await cacheIndex.clear();
   await storage.set(SOURCE_VERSION_KEY, SOURCE_VERSION);
-  logger.info("cache", `Purged ${keys.length} entries for source ${SOURCE_VERSION}`);
+  logger.info('cache', `Purged ${keys.length} entries for source ${SOURCE_VERSION}`);
 }
 
 /**
@@ -181,7 +181,7 @@ function isCacheKey(key: string): boolean {
   return Object.values(CACHE_PREFIXES).some((prefix) => key === prefix || key.startsWith(`${prefix}_`));
 }
 
-const CACHE_INDEX_KEY = "cache_index";
+const CACHE_INDEX_KEY = 'cache_index';
 const cacheIndex = new CacheIndex({
   read: () => storage.get<Record<string, number>>(CACHE_INDEX_KEY),
   write: (raw) => storage.setRaw(CACHE_INDEX_KEY, raw),
@@ -193,7 +193,7 @@ async function expirationOf(key: string): Promise<number | null> {
   const known = cacheIndex.get(key);
   if (known != null) return known;
   const entry = await storage.get<{ expiration?: unknown }>(key);
-  if (typeof entry?.expiration !== "number") return null;
+  if (typeof entry?.expiration !== 'number') return null;
   // Learned values land on disk once the sweep ends, not per key
   cacheIndex.learn(key, entry.expiration);
   return entry.expiration;

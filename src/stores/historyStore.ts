@@ -1,10 +1,10 @@
-import { create } from "zustand";
-import type { HistoryItem } from "@/types";
-import { withHistoryEntry } from "@/utils/history";
-import { logger } from "@/utils/logger";
-import { storage } from "@/utils/storage";
+import { create } from 'zustand';
+import type { HistoryItem } from '@/types';
+import { withHistoryEntry } from '@/utils/history';
+import { logger } from '@/utils/logger';
+import { storage } from '@/utils/storage';
 
-export const HISTORY_KEY = "last_viewed";
+export const HISTORY_KEY = 'last_viewed';
 
 interface HistoryState {
   lastViewed: HistoryItem[];
@@ -31,7 +31,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       // can overlap. Reverting to the list captured before this one would drop
       // an entry the other call already saved; memory keeps the newest value
       // and the next successful write persists it.
-      logger.error("history", "Failed to persist", error);
+      logger.error('history', 'Failed to persist', error);
     }
   },
 

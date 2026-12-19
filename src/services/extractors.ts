@@ -1,12 +1,12 @@
-import { SourceError, isCancelled } from "@/utils/errors";
-import { withTimeout } from "@/utils/withTimeout";
-import { currentUserAgent } from "@/services/userAgent";
-import { ZILLA_FETCH_METADATA, SOURCE_REFERER } from "@/config/source";
-import { decrypt, powSolve, type PlaybackData } from "./byseCrypto";
-import { bestStream, parseMaster, type MasterVariant } from "./masterPlaylist";
+import { SourceError, isCancelled } from '@/utils/errors';
+import { withTimeout } from '@/utils/withTimeout';
+import { currentUserAgent } from '@/services/userAgent';
+import { ZILLA_FETCH_METADATA, SOURCE_REFERER } from '@/config/source';
+import { decrypt, powSolve, type PlaybackData } from './byseCrypto';
+import { bestStream, parseMaster, type MasterVariant } from './masterPlaylist';
 
-export { decrypt, powSolve, byseHash, selectKeyParts } from "./byseCrypto";
-export { parseMaster, bestStream } from "./masterPlaylist";
+export { decrypt, powSolve, byseHash, selectKeyParts } from './byseCrypto';
+export { parseMaster, bestStream } from './masterPlaylist';
 
 interface VideoSource {
   url?: string;
@@ -20,7 +20,7 @@ interface DecryptedData {
 interface StreamResult {
   url: string;
   headers: Record<string, string>;
-  contentType?: "hls";
+  contentType?: 'hls';
 }
 
 interface EmbedOptions {
@@ -48,7 +48,7 @@ async function embedFetch(
     async (requestSignal) => {
       const response = await fetch(url, { ...init, signal: requestSignal });
       const text = await response.text();
-      if (!okStatuses(response.status)) throw new SourceError(`${label} HTTP ${response.status}`, "VIDEO_ERROR");
+      if (!okStatuses(response.status)) throw new SourceError(`${label} HTTP ${response.status}`, 'VIDEO_ERROR');
       return { status: response.status, text };
     },
     `${label} no respondió`,
@@ -59,7 +59,7 @@ function readJson(text: string, label: string): Record<string, unknown> {
   try {
     return JSON.parse(text) as Record<string, unknown>;
   } catch {
-    throw new SourceError(`${label}: respuesta ilegible`, "PARSER_ERROR");
+    throw new SourceError(`${label}: respuesta ilegible`, 'PARSER_ERROR');
   }
 }
 
@@ -70,34 +70,34 @@ function readJson(text: string, label: string): Record<string, unknown> {
  * VOD fMP4 with no encryption keys.
  */
 export function extractZilla(iframeUrl: string): StreamResult {
-  const segments = new URL(iframeUrl).pathname.split("/").filter(Boolean);
+  const segments = new URL(iframeUrl).pathname.split('/').filter(Boolean);
   // A play URL is always /play/<hash>: anything else cannot map to a playlist
-  if (segments.length < 2) throw new SourceError("URL de Zilla ilegible", "PARSER_ERROR");
-  const hash = segments[segments.length - 1] ?? "";
+  if (segments.length < 2) throw new SourceError('URL de Zilla ilegible', 'PARSER_ERROR');
+  const hash = segments[segments.length - 1] ?? '';
   // The playlist path carries no .m3u8 extension, so the player needs the
   // content type spelled out or it sniffs the body as progressive media
   return {
     url: `https://player.zilla-networks.com/m3u8/${hash}`,
-    headers: { ...ZILLA_FETCH_METADATA, "User-Agent": currentUserAgent(), Referer: SOURCE_REFERER },
-    contentType: "hls",
+    headers: { ...ZILLA_FETCH_METADATA, 'User-Agent': currentUserAgent(), Referer: SOURCE_REFERER },
+    contentType: 'hls',
   };
 }
 
 // The attestation body accepts placeholder values: the gate is the proof of
 // work, not the fingerprint itself.
-const FINGERPRINT = { token: "x", viewer_id: "y", device_id: "z", confidence: 0.9 };
+const FINGERPRINT = { token: 'x', viewer_id: 'y', device_id: 'z', confidence: 0.9 };
 
 const jsonHeaders = (ua: string): Record<string, string> => ({
-  "Content-Type": "application/json",
-  Accept: "application/json",
-  "User-Agent": ua,
+  'Content-Type': 'application/json',
+  Accept: 'application/json',
+  'User-Agent': ua,
 });
 
 type ByseApi = (operation: string) => string;
 
 function cancelledRequest(): Error {
-  const cancelled = new Error("Request cancelled");
-  cancelled.name = "AbortError";
+  const cancelled = new Error('Request cancelled');
+  cancelled.name = 'AbortError';
   return cancelled;
 }
 
@@ -107,16 +107,16 @@ async function requestCaptcha(
   signal: AbortSignal | undefined,
 ): Promise<{ nonce: string; difficulty: number; powToken: string }> {
   const res = await embedFetch(
-    api("captcha"),
-    { method: "POST", headers, body: JSON.stringify({}) },
+    api('captcha'),
+    { method: 'POST', headers, body: JSON.stringify({}) },
     signal,
-    "Byse captcha",
+    'Byse captcha',
   );
-  const captcha = readJson(res.text, "Byse captcha");
-  const nonce = typeof captcha["pow_nonce"] === "string" ? captcha["pow_nonce"] : "";
-  const difficulty = typeof captcha["pow_difficulty"] === "number" ? captcha["pow_difficulty"] : 0;
-  const powToken = typeof captcha["pow_token"] === "string" ? captcha["pow_token"] : "";
-  if (nonce === "" || powToken === "") throw new SourceError("Byse captcha incompleto", "PARSER_ERROR");
+  const captcha = readJson(res.text, 'Byse captcha');
+  const nonce = typeof captcha['pow_nonce'] === 'string' ? captcha['pow_nonce'] : '';
+  const difficulty = typeof captcha['pow_difficulty'] === 'number' ? captcha['pow_difficulty'] : 0;
+  const powToken = typeof captcha['pow_token'] === 'string' ? captcha['pow_token'] : '';
+  if (nonce === '' || powToken === '') throw new SourceError('Byse captcha incompleto', 'PARSER_ERROR');
   return { nonce, difficulty, powToken };
 }
 
@@ -128,7 +128,7 @@ async function solveCaptcha(
   const solution = await powSolve(nonce, difficulty, undefined, signal);
   if (solution != null) return solution;
   if (signal?.aborted) throw cancelledRequest();
-  throw new SourceError("Byse captcha sin solución a tiempo", "TIMEOUT");
+  throw new SourceError('Byse captcha sin solución a tiempo', 'TIMEOUT');
 }
 
 async function verifyCaptcha(
@@ -139,15 +139,15 @@ async function verifyCaptcha(
   signal: AbortSignal | undefined,
 ): Promise<string> {
   const res = await embedFetch(
-    api("captcha/verify"),
-    { method: "POST", headers, body: JSON.stringify({ pow_token: powToken, solution, fingerprint: FINGERPRINT }) },
+    api('captcha/verify'),
+    { method: 'POST', headers, body: JSON.stringify({ pow_token: powToken, solution, fingerprint: FINGERPRINT }) },
     signal,
-    "Byse verify",
+    'Byse verify',
   );
-  const verified = readJson(res.text, "Byse verify");
-  const captchaToken = typeof verified["token"] === "string" ? verified["token"] : "";
-  if (verified["status"] !== "ok" || captchaToken === "") {
-    throw new SourceError("Byse rechazó el captcha", "VIDEO_ERROR");
+  const verified = readJson(res.text, 'Byse verify');
+  const captchaToken = typeof verified['token'] === 'string' ? verified['token'] : '';
+  if (verified['status'] !== 'ok' || captchaToken === '') {
+    throw new SourceError('Byse rechazó el captcha', 'VIDEO_ERROR');
   }
   return captchaToken;
 }
@@ -158,22 +158,22 @@ async function requestPlayback(
   headers: Record<string, string>,
   captchaToken: string,
   signal: AbortSignal | undefined,
-): Promise<unknown | "spent"> {
+): Promise<unknown | 'spent'> {
   const res = await embedFetch(
-    api("playback"),
+    api('playback'),
     {
-      method: "POST",
-      headers: { ...headers, "X-Captcha-Token": captchaToken },
+      method: 'POST',
+      headers: { ...headers, 'X-Captcha-Token': captchaToken },
       body: JSON.stringify({ fingerprint: FINGERPRINT }),
     },
     signal,
-    "Byse playback",
+    'Byse playback',
     (status) => status === 200 || status === 428,
   );
-  if (res.status === 428) return "spent"; // token spent: buy another one
-  const config = readJson(res.text, "Byse playback");
-  const raw = config["playback"];
-  if (raw == null || typeof raw !== "object") throw new SourceError("No playback data from Byse API", "PARSER_ERROR");
+  if (res.status === 428) return 'spent'; // token spent: buy another one
+  const config = readJson(res.text, 'Byse playback');
+  const raw = config['playback'];
+  if (raw == null || typeof raw !== 'object') throw new SourceError('No playback data from Byse API', 'PARSER_ERROR');
   return raw;
 }
 
@@ -183,9 +183,9 @@ function decryptPlayback(raw: unknown): DecryptedData {
     decrypted = JSON.parse(decrypt(raw as PlaybackData)) as DecryptedData;
   } catch (e: unknown) {
     if (e instanceof SourceError || isCancelled(e)) throw e;
-    throw new SourceError("Byse payload unreadable", "PARSER_ERROR");
+    throw new SourceError('Byse payload unreadable', 'PARSER_ERROR');
   }
-  if (decrypted.sources.length === 0) throw new SourceError("No sources in decrypted Byse data", "PARSER_ERROR");
+  if (decrypted.sources.length === 0) throw new SourceError('No sources in decrypted Byse data', 'PARSER_ERROR');
   return decrypted;
 }
 
@@ -200,9 +200,9 @@ async function fetchMasterVariants(
     if (su == null || su.length === 0) continue;
     const master = await embedFetch(
       su,
-      { headers: { "User-Agent": ua, Accept: "*/*" } },
+      { headers: { 'User-Agent': ua, Accept: '*/*' } },
       signal,
-      "Master playlist",
+      'Master playlist',
     );
     allStreams.push(...parseMaster(master.text, su));
   }
@@ -217,8 +217,8 @@ async function fetchMasterVariants(
  */
 async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<StreamResult> {
   const u = new URL(iframeUrl);
-  const code = u.pathname.split("/").filter(Boolean).pop();
-  if (code == null || code === "") throw new SourceError("URL de Byse ilegible", "PARSER_ERROR");
+  const code = u.pathname.split('/').filter(Boolean).pop();
+  if (code == null || code === '') throw new SourceError('URL de Byse ilegible', 'PARSER_ERROR');
   const api: ByseApi = (operation) => `${u.origin}/api/videos/${encodeURIComponent(code)}/${operation}`;
   const ua = options?.userAgent ?? currentUserAgent();
   const headers = jsonHeaders(ua);
@@ -228,16 +228,16 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
     const solution = await solveCaptcha(captcha.nonce, captcha.difficulty, options?.signal);
     const captchaToken = await verifyCaptcha(api, headers, captcha.powToken, solution, options?.signal);
     const raw = await requestPlayback(api, headers, captchaToken, options?.signal);
-    if (raw === "spent") continue;
+    if (raw === 'spent') continue;
 
     const decrypted = decryptPlayback(raw);
     const allStreams = await fetchMasterVariants(decrypted.sources, ua, options?.signal);
     const best = bestStream(allStreams);
-    if (!best) throw new SourceError("No master variant in Byse sources", "PARSER_ERROR");
-    return { url: best.url, headers: { "User-Agent": ua, Accept: "*/*" }, contentType: "hls" };
+    if (!best) throw new SourceError('No master variant in Byse sources', 'PARSER_ERROR');
+    return { url: best.url, headers: { 'User-Agent': ua, Accept: '*/*' }, contentType: 'hls' };
   }
 
-  throw new SourceError("Byse playback rechazado tras el captcha", "VIDEO_ERROR");
+  throw new SourceError('Byse playback rechazado tras el captcha', 'VIDEO_ERROR');
 }
 
 export async function extractBest(
@@ -245,6 +245,6 @@ export async function extractBest(
   options?: EmbedOptions,
 ): Promise<StreamResult | null> {
   const host = new URL(iframeUrl).hostname;
-  if (host.endsWith("zilla-networks.com")) return extractZilla(iframeUrl);
+  if (host.endsWith('zilla-networks.com')) return extractZilla(iframeUrl);
   return extractByse(iframeUrl, options);
 }

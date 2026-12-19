@@ -1,4 +1,4 @@
-import { SourceError } from "@/utils/errors";
+import { SourceError } from '@/utils/errors';
 
 interface ByteRange {
   length: number;
@@ -34,11 +34,11 @@ export interface HlsMediaPlaylist {
 
 function parseAttributes(input: string): Record<string, string> {
   const result: Record<string, string> = {};
-  let current = "";
+  let current = '';
   let quoted = false;
 
   const push = (chunk: string) => {
-    const eq = chunk.indexOf("=");
+    const eq = chunk.indexOf('=');
     if (eq < 0) return;
     const key = chunk.slice(0, eq).trim();
     const value = chunk.slice(eq + 1).trim();
@@ -49,9 +49,9 @@ function parseAttributes(input: string): Record<string, string> {
 
   for (const char of input) {
     if (char === '"') quoted = !quoted;
-    if (char === "," && !quoted) {
+    if (char === ',' && !quoted) {
       push(current);
-      current = "";
+      current = '';
       continue;
     }
     current += char;
@@ -61,7 +61,7 @@ function parseAttributes(input: string): Record<string, string> {
 }
 
 function parseHex(value: string): Uint8Array {
-  const hex = value.startsWith("0x") || value.startsWith("0X") ? value.slice(2) : value;
+  const hex = value.startsWith('0x') || value.startsWith('0X') ? value.slice(2) : value;
   const padded = hex.length % 2 === 0 ? hex : `0${hex}`;
   const bytes = new Uint8Array(padded.length / 2);
   for (let i = 0; i < bytes.length; i++) {
@@ -71,14 +71,14 @@ function parseHex(value: string): Uint8Array {
 }
 
 function parseByteRange(value: string, previousEnd: number): ByteRange {
-  const [lengthPart, offsetPart] = value.split("@");
-  const length = parseInt(lengthPart ?? "", 10);
+  const [lengthPart, offsetPart] = value.split('@');
+  const length = parseInt(lengthPart ?? '', 10);
   if (!Number.isFinite(length) || length <= 0) {
-    throw new SourceError(`Byte range inválido: ${value}`, "PARSER_ERROR");
+    throw new SourceError(`Byte range inválido: ${value}`, 'PARSER_ERROR');
   }
-  const offset = offsetPart != null && offsetPart !== "" ? parseInt(offsetPart, 10) : previousEnd;
+  const offset = offsetPart != null && offsetPart !== '' ? parseInt(offsetPart, 10) : previousEnd;
   if (!Number.isFinite(offset) || offset < 0) {
-    throw new SourceError(`Byte range inválido: ${value}`, "PARSER_ERROR");
+    throw new SourceError(`Byte range inválido: ${value}`, 'PARSER_ERROR');
   }
   return { length, offset };
 }
@@ -93,28 +93,28 @@ function resolveUri(uri: string, baseUrl: string): string {
 
 function parseKey(value: string, baseUrl: string): HlsKey | null {
   const attrs = parseAttributes(value);
-  const method = attrs.METHOD ?? "";
-  if (method === "NONE") return null;
-  if (method !== "AES-128") {
-    throw new SourceError(`Cifrado HLS no soportado: ${method}`, "VIDEO_ERROR");
+  const method = attrs.METHOD ?? '';
+  if (method === 'NONE') return null;
+  if (method !== 'AES-128') {
+    throw new SourceError(`Cifrado HLS no soportado: ${method}`, 'VIDEO_ERROR');
   }
-  if (attrs.URI == null || attrs.URI === "") {
-    throw new SourceError("Clave HLS sin URI", "PARSER_ERROR");
+  if (attrs.URI == null || attrs.URI === '') {
+    throw new SourceError('Clave HLS sin URI', 'PARSER_ERROR');
   }
   return {
     uri: resolveUri(attrs.URI, baseUrl),
-    iv: attrs.IV != null && attrs.IV !== "" ? parseHex(attrs.IV) : null,
+    iv: attrs.IV != null && attrs.IV !== '' ? parseHex(attrs.IV) : null,
   };
 }
 
 function parseMap(value: string, baseUrl: string): HlsInitSegment {
   const attrs = parseAttributes(value);
-  if (attrs.URI == null || attrs.URI === "") {
-    throw new SourceError("Segmento init sin URI", "PARSER_ERROR");
+  if (attrs.URI == null || attrs.URI === '') {
+    throw new SourceError('Segmento init sin URI', 'PARSER_ERROR');
   }
   return {
     uri: resolveUri(attrs.URI, baseUrl),
-    range: attrs.BYTERANGE != null && attrs.BYTERANGE !== "" ? parseByteRange(attrs.BYTERANGE, 0) : null,
+    range: attrs.BYTERANGE != null && attrs.BYTERANGE !== '' ? parseByteRange(attrs.BYTERANGE, 0) : null,
   };
 }
 
@@ -131,36 +131,36 @@ interface PlaylistState {
 
 /** Applies one `#EXT-X-*` header to the parser state. Returns false for other tags. */
 function applyHeader(line: string, state: PlaylistState, baseUrl: string): boolean {
-  if (line.startsWith("#EXT-X-TARGETDURATION:")) {
-    state.targetDuration = parseInt(line.slice("#EXT-X-TARGETDURATION:".length), 10) || 0;
+  if (line.startsWith('#EXT-X-TARGETDURATION:')) {
+    state.targetDuration = parseInt(line.slice('#EXT-X-TARGETDURATION:'.length), 10) || 0;
     return true;
   }
-  if (line.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
-    state.mediaSequence = parseInt(line.slice("#EXT-X-MEDIA-SEQUENCE:".length), 10) || 0;
+  if (line.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+    state.mediaSequence = parseInt(line.slice('#EXT-X-MEDIA-SEQUENCE:'.length), 10) || 0;
     return true;
   }
-  if (line.startsWith("#EXT-X-KEY:")) {
-    state.currentKey = parseKey(line.slice("#EXT-X-KEY:".length), baseUrl);
+  if (line.startsWith('#EXT-X-KEY:')) {
+    state.currentKey = parseKey(line.slice('#EXT-X-KEY:'.length), baseUrl);
     return true;
   }
-  if (line.startsWith("#EXT-X-MAP:")) {
-    const map = parseMap(line.slice("#EXT-X-MAP:".length), baseUrl);
+  if (line.startsWith('#EXT-X-MAP:')) {
+    const map = parseMap(line.slice('#EXT-X-MAP:'.length), baseUrl);
     // One local playlist can carry one init segment. A second one starts a
     // decode chain the downloader cannot describe, and pointing every segment
     // at the last init plays garbage instead of failing.
     if (state.initUri != null && state.initUri !== map.uri) {
-      throw new SourceError("Playlist con más de un segmento init", "VIDEO_ERROR");
+      throw new SourceError('Playlist con más de un segmento init', 'VIDEO_ERROR');
     }
     state.initUri = map.uri;
     state.currentMap = map;
     return true;
   }
-  if (line.startsWith("#EXT-X-BYTERANGE:")) {
-    state.currentRange = parseByteRange(line.slice("#EXT-X-BYTERANGE:".length), state.mapRangeEnd);
+  if (line.startsWith('#EXT-X-BYTERANGE:')) {
+    state.currentRange = parseByteRange(line.slice('#EXT-X-BYTERANGE:'.length), state.mapRangeEnd);
     return true;
   }
-  if (line.startsWith("#EXTINF:")) {
-    const duration = parseFloat(line.slice("#EXTINF:".length).split(",")[0] ?? "");
+  if (line.startsWith('#EXTINF:')) {
+    const duration = parseFloat(line.slice('#EXTINF:'.length).split(',')[0] ?? '');
     state.currentDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
     return true;
   }
@@ -184,11 +184,11 @@ export function parseMediaPlaylist(body: string, baseUrl: string): HlsMediaPlayl
     mapRangeEnd: 0,
   };
 
-  for (const rawLine of body.split("\n")) {
+  for (const rawLine of body.split('\n')) {
     const line = rawLine.trim();
-    if (line === "") continue;
+    if (line === '') continue;
     if (applyHeader(line, state, baseUrl)) continue;
-    if (line.startsWith("#")) continue;
+    if (line.startsWith('#')) continue;
     if (state.currentDuration == null) continue;
 
     const sequence = state.mediaSequence + segments.length;
@@ -238,7 +238,7 @@ interface LocalPlaylistSegment {
 }
 
 function hexIv(iv: Uint8Array): string {
-  return Array.from(iv, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(iv, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -252,11 +252,11 @@ export function buildLocalPlaylist(input: {
   initFile?: string | null;
 }): string {
   const lines = [
-    "#EXTM3U",
-    "#EXT-X-VERSION:3",
+    '#EXTM3U',
+    '#EXT-X-VERSION:3',
     `#EXT-X-TARGETDURATION:${Math.max(1, Math.ceil(input.targetDuration))}`,
-    "#EXT-X-MEDIA-SEQUENCE:0",
-    "#EXT-X-PLAYLIST-TYPE:VOD",
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-PLAYLIST-TYPE:VOD',
   ];
   if (input.initFile != null) lines.push(`#EXT-X-MAP:URI="${input.initFile}"`);
   let encrypted = false;
@@ -266,11 +266,11 @@ export function buildLocalPlaylist(input: {
       lines.push(`#EXT-X-KEY:METHOD=AES-128,URI="${segment.keyFile}",IV=0x${hexIv(iv)}`);
       encrypted = true;
     } else if (encrypted) {
-      lines.push("#EXT-X-KEY:METHOD=NONE");
+      lines.push('#EXT-X-KEY:METHOD=NONE');
       encrypted = false;
     }
     lines.push(`#EXTINF:${segment.duration},`, segment.file);
   }
-  lines.push("#EXT-X-ENDLIST", "");
-  return lines.join("\n");
+  lines.push('#EXT-X-ENDLIST', '');
+  return lines.join('\n');
 }

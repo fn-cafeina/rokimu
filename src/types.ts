@@ -1,4 +1,4 @@
-export type AppErrorType = "NETWORK_ERROR" | "AUTH_ERROR" | "TIMEOUT" | "VIDEO_ERROR" | "PARSER_ERROR" | "UNKNOWN";
+export type AppErrorType = 'NETWORK_ERROR' | 'AUTH_ERROR' | 'TIMEOUT' | 'VIDEO_ERROR' | 'PARSER_ERROR' | 'UNKNOWN';
 
 export interface AppError {
   type: AppErrorType;
@@ -62,7 +62,7 @@ export interface StreamUrlResult {
   url: string;
   headers?: Record<string, string>;
   /** HLS playlists without a .m3u8 extension need the type spelled out */
-  contentType?: "hls";
+  contentType?: 'hls';
 }
 
 export interface SkipInterval {
@@ -91,7 +91,7 @@ export interface EpisodeSheetRow {
   language: string;
   /** Right-aligned status: Descargado, 42%, En cola */
   hint: string;
-  icon: "download" | "trash" | "stop";
+  icon: 'download' | 'trash' | 'stop';
   /** Row tap: play, from disk or from the network. */
   onSelect: () => void;
   /** Icon tap: download, delete or stop this language. */

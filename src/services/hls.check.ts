@@ -1,11 +1,11 @@
-import assert from "node:assert/strict";
+import assert from 'node:assert/strict';
 import {
   buildLocalPlaylist,
   parseMediaPlaylist,
   sequenceIv,
-} from "./hls";
+} from './hls';
 
-const BASE = "https://cdn.example.com/hls/ep1/index.m3u8";
+const BASE = 'https://cdn.example.com/hls/ep1/index.m3u8';
 
 function segmentAt(playlist: ReturnType<typeof parseMediaPlaylist>, index: number) {
   const segment = playlist.segments[index];
@@ -14,7 +14,7 @@ function segmentAt(playlist: ReturnType<typeof parseMediaPlaylist>, index: numbe
 }
 
 function initAt(playlist: ReturnType<typeof parseMediaPlaylist>) {
-  assert.ok(playlist.initSegment != null, "init segment exists");
+  assert.ok(playlist.initSegment != null, 'init segment exists');
   return playlist.initSegment;
 }
 
@@ -35,7 +35,7 @@ seg-1.ts
   assert.equal(playlist.targetDuration, 10);
   assert.equal(playlist.mediaSequence, 7);
   assert.equal(playlist.segments.length, 2);
-  assert.equal(segmentAt(playlist, 0).uri, "https://cdn.example.com/hls/ep1/seg-0.ts");
+  assert.equal(segmentAt(playlist, 0).uri, 'https://cdn.example.com/hls/ep1/seg-0.ts');
   assert.equal(segmentAt(playlist, 0).duration, 9.5);
   assert.equal(segmentAt(playlist, 0).sequence, 7);
   assert.equal(segmentAt(playlist, 1).sequence, 8);
@@ -47,10 +47,10 @@ seg-1.ts
 // Absolute segment URLs survive resolution untouched
 {
   const playlist = parseMediaPlaylist(
-    "#EXTM3U\n#EXTINF:4,\nhttps://other.example.net/a.ts\n",
+    '#EXTM3U\n#EXTINF:4,\nhttps://other.example.net/a.ts\n',
     BASE,
   );
-  assert.equal(segmentAt(playlist, 0).uri, "https://other.example.net/a.ts");
+  assert.equal(segmentAt(playlist, 0).uri, 'https://other.example.net/a.ts');
 }
 
 // AES-128 with an explicit IV, key URI relative to the playlist
@@ -67,7 +67,7 @@ seg-b.ts
   const playlist = parseMediaPlaylist(body, BASE);
   const key = segmentAt(playlist, 0).key;
   assert.ok(key);
-  assert.equal(key.uri, "https://cdn.example.com/hls/keys/k1.bin");
+  assert.equal(key.uri, 'https://cdn.example.com/hls/keys/k1.bin');
   assert.ok(key.iv != null);
   assert.deepEqual([...key.iv], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   assert.equal(segmentAt(playlist, 1).key, null);
@@ -75,7 +75,7 @@ seg-b.ts
 
 // Key without IV: derived from the media sequence
 {
-  const body = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:258\n#EXT-X-KEY:METHOD=AES-128,URI=\"k.bin\"\n#EXTINF:6,\nseg.ts\n";
+  const body = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:258\n#EXT-X-KEY:METHOD=AES-128,URI="k.bin"\n#EXTINF:6,\nseg.ts\n';
   const playlist = parseMediaPlaylist(body, BASE);
   const firstKey = segmentAt(playlist, 0).key;
   assert.ok(firstKey != null);
@@ -110,7 +110,7 @@ seg.ts
 seg.m4s
 `;
   const playlist = parseMediaPlaylist(body, BASE);
-  assert.equal(initAt(playlist).uri, "https://cdn.example.com/hls/ep1/init.mp4");
+  assert.equal(initAt(playlist).uri, 'https://cdn.example.com/hls/ep1/init.mp4');
   assert.deepEqual(initAt(playlist).range, { length: 700, offset: 0 });
   // The first segment without an offset continues after the previous segment,
   // never after the init byterange
@@ -145,7 +145,7 @@ b.m4s
 `;
   const playlist = parseMediaPlaylist(body, BASE);
   assert.equal(playlist.segments.length, 2);
-  assert.equal(initAt(playlist).uri, "https://cdn.example.com/hls/ep1/init.mp4");
+  assert.equal(initAt(playlist).uri, 'https://cdn.example.com/hls/ep1/init.mp4');
 }
 
 // SAMPLE-AES and friends cannot be downloaded, and must say so
@@ -161,10 +161,10 @@ b.m4s
   const text = buildLocalPlaylist({
     targetDuration: 9.4,
     segments: [
-      { duration: 9.5, file: "seg_00000.ts" },
-      { duration: 10, file: "seg_00001.ts" },
+      { duration: 9.5, file: 'seg_00000.ts' },
+      { duration: 10, file: 'seg_00001.ts' },
     ],
-    initFile: "init.mp4"
+    initFile: 'init.mp4'
   });
   assert.match(text, /^#EXTM3U/);
   assert.match(text, /#EXT-X-TARGETDURATION:10/);
@@ -181,9 +181,9 @@ b.m4s
   const text = buildLocalPlaylist({
     targetDuration: 6,
     segments: [
-      { duration: 6, file: "seg_00000.ts", keyFile: "key_0.bin", iv },
-      { duration: 6, file: "seg_00001.ts", keyFile: "key_0.bin", iv },
-      { duration: 6, file: "seg_00002.ts" },
+      { duration: 6, file: 'seg_00000.ts', keyFile: 'key_0.bin', iv },
+      { duration: 6, file: 'seg_00001.ts', keyFile: 'key_0.bin', iv },
+      { duration: 6, file: 'seg_00002.ts' },
     ],
   });
   assert.match(text, /#EXT-X-KEY:METHOD=AES-128,URI="key_0\.bin",IV=0x0{30}03\n#EXTINF:6,\nseg_00000\.ts/);
@@ -191,4 +191,4 @@ b.m4s
   assert.doesNotMatch(text, /https?:\/\//);
 }
 
-console.log("hls.check.ts OK");
+console.log('hls.check.ts OK');

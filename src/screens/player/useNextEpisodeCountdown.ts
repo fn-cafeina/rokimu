@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { NEXT_EPISODE_COUNTDOWN_SECONDS } from "@/config/player";
-import type { Episode } from "@/types";
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { NEXT_EPISODE_COUNTDOWN_SECONDS } from '@/config/player';
+import type { Episode } from '@/types';
 
 interface CountdownInput {
   nextEpisode: Episode | null;

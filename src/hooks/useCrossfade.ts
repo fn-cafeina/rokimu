@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { useEffect, useRef, useState } from 'react';
+import { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const DEFAULT_DURATION = 250;
 

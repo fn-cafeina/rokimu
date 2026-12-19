@@ -1,10 +1,10 @@
 export const CACHE_PREFIXES = {
-  HOME: "ch_home",
-  SEARCH: "search",
-  ANIME: "anime",
-  STREAM: "stream",
-  SERVERS: "servers",
-  SKIP: "skip",
+  HOME: 'ch_home',
+  SEARCH: 'search',
+  ANIME: 'anime',
+  STREAM: 'stream',
+  SERVERS: 'servers',
+  SKIP: 'skip',
 } as const;
 
 // Effective TTLs are ~70% of these values: loadCached treats the last 30% of

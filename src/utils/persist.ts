@@ -1,4 +1,4 @@
-import { logger } from "./logger";
+import { logger } from './logger';
 
 /** Runs a write and rolls the optimistic state back if storage rejects it. */
 export async function persistWithRollback(
@@ -10,6 +10,6 @@ export async function persistWithRollback(
     await persist();
   } catch (error) {
     rollback();
-    logger.error(tag, "Failed to persist", error);
+    logger.error(tag, 'Failed to persist', error);
   }
 }

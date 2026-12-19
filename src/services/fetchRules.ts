@@ -5,11 +5,11 @@
 
 export type FailurePlan =
   /** The origin refused the request: the ladder retries it once */
-  | "auth"
+  | 'auth'
   /** Worth the same request again: 5xx and 429 answer differently */
-  | "retry"
+  | 'retry'
   /** Nothing left to try: the caller reads the response */
-  | "final";
+  | 'final';
 
 /**
  * What to do with a non-ok response. A refusal (401/403) here is a block or a
@@ -18,12 +18,12 @@ export type FailurePlan =
  */
 export function failurePlan(input: { status: number; hasMoreAttempts: boolean }): FailurePlan {
   const { status, hasMoreAttempts } = input;
-  if (status === 401 || status === 403) return "auth";
-  if ((status >= 500 || status === 429) && hasMoreAttempts) return "retry";
-  return "final";
+  if (status === 401 || status === 403) return 'auth';
+  if ((status >= 500 || status === 429) && hasMoreAttempts) return 'retry';
+  return 'final';
 }
 
 /** A timeout says the host is silent: only so many of those are worth waiting. */
-export function timeoutPlan(attempt: number, timeoutAttempts: number): "retry" | "final" {
-  return attempt + 1 < timeoutAttempts ? "retry" : "final";
+export function timeoutPlan(attempt: number, timeoutAttempts: number): 'retry' | 'final' {
+  return attempt + 1 < timeoutAttempts ? 'retry' : 'final';
 }

@@ -1,11 +1,11 @@
-import { create } from "zustand";
-import { source } from "@/services/source";
-import { loadCached } from "@/utils/cache";
-import { withAuthRetry } from "@/utils/retry";
-import { SourceError } from "@/utils/errors";
-import { ResourceRunner, resourceInitialState, type ResourceState } from "@/utils/resource";
-import { CACHE_PREFIXES, CACHE_TTL } from "@/config/cache";
-import type { AnimeDetail } from "@/types";
+import { create } from 'zustand';
+import { source } from '@/services/source';
+import { loadCached } from '@/utils/cache';
+import { withAuthRetry } from '@/utils/retry';
+import { SourceError } from '@/utils/errors';
+import { ResourceRunner, resourceInitialState, type ResourceState } from '@/utils/resource';
+import { CACHE_PREFIXES, CACHE_TTL } from '@/config/cache';
+import type { AnimeDetail } from '@/types';
 
 interface DetailsState {
   resource: ResourceState<AnimeDetail>;
@@ -14,7 +14,7 @@ interface DetailsState {
 
 export const useDetailsStore = create<DetailsState>((set, get) => {
   const runner = new ResourceRunner<AnimeDetail>({
-    tag: "details",
+    tag: 'details',
     get: () => get().resource,
     set: (resource) => set({ resource }),
   });
@@ -32,7 +32,7 @@ export const useDetailsStore = create<DetailsState>((set, get) => {
               async (s) => {
                 const detail = await source.getDetails(slug, { signal: s });
                 // 404: a real, final failure — never cached, never fabricated
-                if (detail == null) throw new SourceError(`Contenido no encontrado: ${slug}`, "UNKNOWN");
+                if (detail == null) throw new SourceError(`Contenido no encontrado: ${slug}`, 'UNKNOWN');
                 return detail;
               },
               {
@@ -41,7 +41,7 @@ export const useDetailsStore = create<DetailsState>((set, get) => {
                 force: attempt > 0 ? true : force,
               },
             ),
-          { signal, maxRetries: 2, tag: "details" },
+          { signal, maxRetries: 2, tag: 'details' },
         ),
       );
     },

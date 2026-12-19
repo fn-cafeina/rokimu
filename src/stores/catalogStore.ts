@@ -1,21 +1,21 @@
-import { create } from "zustand";
-import { source, type BrowsePage } from "@/services/source";
-import { browseQuery, EMPTY_FILTER, type BrowseFilter } from "@/config/browse";
-import { loadCached } from "@/utils/cache";
-import { appendPage } from "@/utils/paging";
-import { withAuthRetry } from "@/utils/retry";
-import { isCancelled } from "@/utils/errors";
-import { ResourceRunner, resourceInitialState, type ResourceState } from "@/utils/resource";
-import { CACHE_PREFIXES, CACHE_TTL } from "@/config/cache";
-import { logger } from "@/utils/logger";
-import type { Anime } from "@/types";
+import { create } from 'zustand';
+import { source, type BrowsePage } from '@/services/source';
+import { browseQuery, EMPTY_FILTER, type BrowseFilter } from '@/config/browse';
+import { loadCached } from '@/utils/cache';
+import { appendPage } from '@/utils/paging';
+import { withAuthRetry } from '@/utils/retry';
+import { isCancelled } from '@/utils/errors';
+import { ResourceRunner, resourceInitialState, type ResourceState } from '@/utils/resource';
+import { CACHE_PREFIXES, CACHE_TTL } from '@/config/cache';
+import { logger } from '@/utils/logger';
+import type { Anime } from '@/types';
 
 const HOME_QUERY = browseQuery(EMPTY_FILTER, 1);
 
 /** Page 1 is cached per filter combination; later pages are re-requested */
 function cacheKeyFor(query: string): string {
   if (query === HOME_QUERY) return CACHE_PREFIXES.HOME;
-  return `${CACHE_PREFIXES.HOME}_${query.replace(/[^a-z0-9]+/gi, "-")}`;
+  return `${CACHE_PREFIXES.HOME}_${query.replace(/[^a-z0-9]+/gi, '-')}`;
 }
 
 interface CatalogState {
@@ -45,7 +45,7 @@ interface CatalogState {
  * changed mid-flight) must not touch the grid the new query already reset.
  */
 export function commitFor(resource: ResourceState<BrowsePage>, query: string): Partial<CatalogState> {
-  const data = resource.status === "success" && resource.key === query ? resource.data : null;
+  const data = resource.status === 'success' && resource.key === query ? resource.data : null;
   if (data == null) return { resource };
   return {
     resource,
@@ -62,7 +62,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => {
   // the one whose next page was in flight
   let pageController: AbortController | null = null;
   const runner = new ResourceRunner<BrowsePage>({
-    tag: "home",
+    tag: 'home',
     get: () => get().resource,
     set: (resource) => set(commitFor(resource, get().query)),
   });
@@ -96,7 +96,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => {
           {
             signal,
             maxRetries: 2,
-            tag: "home",
+            tag: 'home',
           },
         ),
       );
@@ -112,7 +112,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => {
       try {
         const next = await withAuthRetry(
           () => source.getBrowsePage(browseQuery(filter, page + 1), { signal: controller.signal }),
-          { signal: controller.signal, maxRetries: 2, tag: "home" },
+          { signal: controller.signal, maxRetries: 2, tag: 'home' },
         );
         // A refresh or filter change that landed mid-flight owns the list now
         if (get().query !== query || get().page !== page) return;
@@ -135,7 +135,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => {
         }
         if (get().query !== query) return;
         // Keep the list loadable: the next scroll retries instead of dying here
-        logger.warn("home", `Page ${page + 1} failed for ${query}`, error);
+        logger.warn('home', `Page ${page + 1} failed for ${query}`, error);
         set({ isLoadingMore: false });
       }
     },

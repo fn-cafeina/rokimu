@@ -1,30 +1,30 @@
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
-import { AnimeDetailsHeader } from "@/screens/anime/components/AnimeDetailsHeader";
-import { EpisodeSheetModal } from "@/screens/anime/components/AnimeEpisodeModal";
-import { EpisodeRangeSelector } from "@/screens/anime/components/EpisodeRangeSelector";
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { AppRefreshControl } from "@/components/ui/AppRefreshControl";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { DetailTopBar } from "@/screens/anime/components/DetailTopBar";
-import { DetailSkeleton } from "@/screens/anime/components/DetailSkeleton";
-import { useAnimeDetailScreen } from "@/hooks/useAnimeDetailScreen";
-import { navigateBack } from "@/utils/navigation";
-import { useHistoryStore } from "@/stores/historyStore";
-import { ProgressBar } from "@/components/ui/ProgressBar";
-import { EpisodeDownloadButton } from "@/screens/anime/components/EpisodeDownloadButton";
-import { WATCHED_THRESHOLD, calcProgress, collectEpisodeProgress, pickCtaEpisode } from "@/hooks/episodeProgress";
-import { TAB_BAR_OFFSET } from "@/utils/layout";
-import { orderEpisodes } from "@/hooks/episodePagination";
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
+import { AnimeDetailsHeader } from '@/screens/anime/components/AnimeDetailsHeader';
+import { EpisodeSheetModal } from '@/screens/anime/components/AnimeEpisodeModal';
+import { EpisodeRangeSelector } from '@/screens/anime/components/EpisodeRangeSelector';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { DetailTopBar } from '@/screens/anime/components/DetailTopBar';
+import { DetailSkeleton } from '@/screens/anime/components/DetailSkeleton';
+import { useAnimeDetailScreen } from '@/hooks/useAnimeDetailScreen';
+import { navigateBack } from '@/utils/navigation';
+import { useHistoryStore } from '@/stores/historyStore';
+import { ProgressBar } from '@/components/ui/ProgressBar';
+import { EpisodeDownloadButton } from '@/screens/anime/components/EpisodeDownloadButton';
+import { WATCHED_THRESHOLD, calcProgress, collectEpisodeProgress, pickCtaEpisode } from '@/hooks/episodeProgress';
+import { TAB_BAR_OFFSET } from '@/utils/layout';
+import { orderEpisodes } from '@/hooks/episodePagination';
 
-import { useLocalSearchParams } from "expo-router";
-import { FlashList } from "@shopify/flash-list";
-import { memo, useCallback, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import Animated from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCrossfade } from "@/hooks/useCrossfade";
-import type { Episode, HistoryItem } from "@/types";
+import { useLocalSearchParams } from 'expo-router';
+import { FlashList } from '@shopify/flash-list';
+import { memo, useCallback, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCrossfade } from '@/hooks/useCrossfade';
+import type { Episode, HistoryItem } from '@/types';
 
 interface EpisodeRowProps {
   slug: string;
@@ -46,10 +46,10 @@ const EpisodeRow = memo(function EpisodeRow({ slug, episode, entry, onPress, onD
 
   return (
     <AnimatedPressable onPress={() => onPress(episode)}>
-      <View className="rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden">
-        <View className="flex-row items-center justify-between p-4">
-          <Text className="text-base font-semibold text-white">Episodio {episode.number}</Text>
-          <View className="flex-row items-center gap-4">
+      <View className='rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden'>
+        <View className='flex-row items-center justify-between p-4'>
+          <Text className='text-base font-semibold text-white'>Episodio {episode.number}</Text>
+          <View className='flex-row items-center gap-4'>
             <EpisodeDownloadButton
               slug={slug}
               number={episode.number}
@@ -96,8 +96,8 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
     const first = ordered[0] ?? null;
     // Nothing played starts at episode one; everything watched offers a
     // rewatch of episode one instead of dropping the CTA and shifting layout
-    const mode: "continue" | "start" | "rewatch" =
-      cta != null ? "continue" : progress.length === 0 ? "start" : "rewatch";
+    const mode: 'continue' | 'start' | 'rewatch' =
+      cta != null ? 'continue' : progress.length === 0 ? 'start' : 'rewatch';
     return {
       ctaEpisode: cta?.episode ?? first,
       ctaMode: mode,
@@ -106,7 +106,7 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
   }, [anime?.episodes, lastViewed, slug]);
 
   const renderEpisode = useCallback(({ item }: { item: Episode }) => (
-    <View className="px-5">
+    <View className='px-5'>
       <EpisodeRow
         slug={slug as string}
         episode={item}
@@ -117,12 +117,12 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
     </View>
   ), [slug, progressByNumber, handleEpisodePress, handleDownloadPress]);
 
-  const showContent = view === "content";
+  const showContent = view === 'content';
   const { keepSkeleton, skeletonStyle, contentStyle } = useCrossfade(showContent);
 
-  if (view === "error") {
+  if (view === 'error') {
     return (
-      <View className="flex-1 bg-black">
+      <View className='flex-1 bg-black'>
         <DetailTopBar anime={anime} onBack={navigateBack} />
         <ErrorState error={error} onRetry={refresh} />
       </View>
@@ -130,10 +130,10 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
   }
 
   return (
-    <View className="flex-1 bg-black">
+    <View className='flex-1 bg-black'>
       {showContent ? (
         <Animated.View style={[{ flex: 1 }, contentStyle]}>
-          <View className="flex-1 bg-black">
+          <View className='flex-1 bg-black'>
               <FlashList
                 data={visibleEpisodes}
                 keyExtractor={(item: Episode) => item.id}
@@ -165,8 +165,8 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                 }
                 ListEmptyComponent={
                   <EmptyState
-                    title="Sin episodios"
-                    subtitle="Este anime aún no tiene episodios disponibles. Vuelve más tarde para comprobarlo."
+                    title='Sin episodios'
+                    subtitle='Este anime aún no tiene episodios disponibles. Vuelve más tarde para comprobarlo.'
                   />
                 }
               />
@@ -174,8 +174,8 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
               <EpisodeSheetModal
                 slug={slug as string}
                 episode={selectedEpisode}
-                animeTitle={anime?.title ?? ""}
-                animeImage={anime?.image ?? ""}
+                animeTitle={anime?.title ?? ''}
+                animeImage={anime?.image ?? ''}
                 servers={servers}
                 isLoading={serverLoading}
                 error={serverError}

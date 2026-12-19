@@ -26,10 +26,10 @@ export class CacheIndex {
       .then(() => this.store.read())
       .then((stored) => {
         if (generation !== this.generation) return;
-        if (stored == null || typeof stored !== "object") return;
+        if (stored == null || typeof stored !== 'object') return;
         for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
           // Values written by this session are newer than anything on disk
-          if (typeof value === "number" && !this.expirations.has(key)) {
+          if (typeof value === 'number' && !this.expirations.has(key)) {
             this.expirations.set(key, value);
           }
         }

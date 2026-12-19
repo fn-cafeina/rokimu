@@ -1,15 +1,15 @@
-import { AnimeCard } from "@/components/AnimeCard";
-import { AppRefreshControl } from "@/components/ui/AppRefreshControl";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { ACCENT_COLOR } from "@/config/theme";
-import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
-import type { Anime, AppError } from "@/types";
-import { FlashList, type FlashListRef } from "@shopify/flash-list";
-import { useCallback, useEffect, useRef } from "react";
-import { ActivityIndicator, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GridSkeleton } from "./GridSkeleton";
+import { AnimeCard } from '@/components/AnimeCard';
+import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { ACCENT_COLOR } from '@/config/theme';
+import { TAB_BAR_OFFSET, calcCardWidth } from '@/utils/layout';
+import type { Anime, AppError } from '@/types';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { useCallback, useEffect, useRef } from 'react';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GridSkeleton } from './GridSkeleton';
 
 interface SearchResultsProps {
   grid: Anime[];
@@ -59,18 +59,18 @@ export function SearchResults({
   ), [cardWidth]);
 
   return (
-    <View className="flex-1 bg-black px-5">
+    <View className='flex-1 bg-black px-5'>
       {gridLoading ? (
         // Same box as the FlashList, minus the tab bar strip: whole rows only
-        <View className="flex-1" style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}>
+        <View className='flex-1' style={{ marginBottom: TAB_BAR_OFFSET + insets.bottom }}>
           <GridSkeleton />
         </View>
       ) : null}
       {!gridLoading && gridFailed ? (
         hasQuery ? (
-          <ErrorState title="No se pudo buscar" error={searchError} onRetry={onRetrySearch} />
+          <ErrorState title='No se pudo buscar' error={searchError} onRetry={onRetrySearch} />
         ) : (
-          <ErrorState title="No se pudo cargar el catálogo" error={catalogError} onRetry={onRetryCatalog} />
+          <ErrorState title='No se pudo cargar el catálogo' error={catalogError} onRetry={onRetryCatalog} />
         )
       ) : null}
       {!gridLoading && !gridFailed ? (
@@ -83,8 +83,8 @@ export function SearchResults({
           // The px-5 wrapper owns the outer padding; cells add the gap
           contentContainerStyle={{ paddingTop: 4, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
           showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps='handled'
+          keyboardDismissMode='on-drag'
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
           refreshControl={
@@ -114,7 +114,7 @@ export function EmptyResultsOverlay({
   gridCount,
   hasQuery,
   searchTerm,
-}: Omit<SearchOverlayProps, "isLoadingMore">) {
+}: Omit<SearchOverlayProps, 'isLoadingMore'>) {
   const insets = useSafeAreaInsets();
   if (gridLoading || gridFailed || gridCount > 0) return null;
   // Overlay, not ListEmptyComponent: the search header sits outside the list,
@@ -123,18 +123,18 @@ export function EmptyResultsOverlay({
   // keeps both equal.
   return (
     <View
-      pointerEvents="none"
-      className="absolute inset-0 items-center justify-center"
+      pointerEvents='none'
+      className='absolute inset-0 items-center justify-center'
       style={{ paddingTop: insets.top + 16, paddingBottom: TAB_BAR_OFFSET + insets.bottom }}
     >
       {hasQuery ? (
         <EmptyState
-          icon="search"
+          icon='search'
           title={`Sin resultados para «${searchTerm.trim()}»`}
-          subtitle="Probá con otro término."
+          subtitle='Probá con otro término.'
         />
       ) : (
-        <EmptyState icon="book-open" title="Sin resultados" subtitle="Probá con otros filtros." />
+        <EmptyState icon='book-open' title='Sin resultados' subtitle='Probá con otros filtros.' />
       )}
     </View>
   );
@@ -147,12 +147,12 @@ export function LoadingMorePill({ isLoadingMore }: { isLoadingMore: boolean }) {
   // so the spinner only showed when the user kept scrolling past the end
   return (
     <View
-      className="absolute left-0 right-0 items-center"
+      className='absolute left-0 right-0 items-center'
       style={{ bottom: TAB_BAR_OFFSET + insets.bottom + 8 }}
-      pointerEvents="none"
+      pointerEvents='none'
     >
-      <View className="bg-neutral-900 border border-neutral-800 rounded-full px-4 py-2">
-        <ActivityIndicator size="small" color={ACCENT_COLOR} />
+      <View className='bg-neutral-900 border border-neutral-800 rounded-full px-4 py-2'>
+        <ActivityIndicator size='small' color={ACCENT_COLOR} />
       </View>
     </View>
   );

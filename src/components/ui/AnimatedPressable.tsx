@@ -91,7 +91,7 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       style={[style, animatedStyle]}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityRole="button"
+      accessibilityRole='button'
       {...rest}
     >
       {children}
@@ -99,4 +99,4 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
   );
 };
 
-AnimatedPressable.displayName = "AnimatedPressable";
+AnimatedPressable.displayName = 'AnimatedPressable';

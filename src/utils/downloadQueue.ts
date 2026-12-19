@@ -1,10 +1,10 @@
-import type { SkipTimes } from "@/types";
+import type { SkipTimes } from '@/types';
 
 /**
  * Pure rules shared by the download store and its self-check: no React, no
  * platform imports, so the queue logic runs without a device.
  */
-export type DownloadStatus = "queued" | "downloading" | "done" | "error";
+export type DownloadStatus = 'queued' | 'downloading' | 'done' | 'error';
 
 export interface QueuedEntry {
   slug: string;
@@ -29,7 +29,7 @@ interface DownloadTarget {
  * language points at an entry that does not exist.
  */
 export function downloadKey(slug: string, number: string, language: string | null): string {
-  return `${slug}_${number}_${language ?? "default"}`;
+  return `${slug}_${number}_${language ?? 'default'}`;
 }
 
 /**
@@ -39,7 +39,7 @@ export function downloadKey(slug: string, number: string, language: string | nul
  */
 export function resumeTargets(entries: QueuedEntry[]): DownloadTarget[] {
   return entries
-    .filter((entry) => entry.status === "queued")
+    .filter((entry) => entry.status === 'queued')
     .map((entry) => ({
       slug: entry.slug,
       number: entry.number,
@@ -56,7 +56,7 @@ export function hasDownloadFor(entries: QueuedEntry[], slug: string): boolean {
 
 /** A worker only starts an entry that is still waiting for one. */
 export function isWaiting(entries: Record<string, QueuedEntry>, key: string): boolean {
-  return entries[key]?.status === "queued";
+  return entries[key]?.status === 'queued';
 }
 
 /**
@@ -90,12 +90,12 @@ export function hydrateQueue<T extends QueuedEntry>(
   const kept: Record<string, T> = {};
   const dropped: T[] = [];
   for (const entry of entries) {
-    if (entry.status === "done" && !isOnDisk(entry)) {
+    if (entry.status === 'done' && !isOnDisk(entry)) {
       dropped.push(entry);
       continue;
     }
     kept[keyOf(entry)] =
-      entry.status === "downloading" ? ({ ...entry, status: "queued" } as T) : entry;
+      entry.status === 'downloading' ? ({ ...entry, status: 'queued' } as T) : entry;
   }
   return { kept, dropped, resume: resumeTargets(Object.values(kept)) };
 }
@@ -129,7 +129,7 @@ export interface DownloadedFolder {
  */
 export function classifyFolders(
   keptKeys: ReadonlySet<string>,
-  folders: Pick<DownloadedFolder, "record" | "hasPlaylist">[],
+  folders: Pick<DownloadedFolder, 'record' | 'hasPlaylist'>[],
   keyOf: (record: FolderRecord) => string,
 ): { adopt: number[]; drop: number[] } {
   const adopt: number[] = [];
@@ -190,7 +190,7 @@ export function downloadedForEpisode<T extends QueuedEntry>(
   slug: string,
   number: string,
 ): T[] {
-  return entriesForEpisode(entries, slug, number).filter((entry) => entry.status === "done");
+  return entriesForEpisode(entries, slug, number).filter((entry) => entry.status === 'done');
 }
 
 /** The entry that owns the episode's button: work in flight wins, then done. */
@@ -201,9 +201,9 @@ export function activeEntryForEpisode<T extends QueuedEntry>(
 ): T | undefined {
   const mine = entriesForEpisode(entries, slug, number);
   return (
-    mine.find((entry) => entry.status === "downloading") ??
-    mine.find((entry) => entry.status === "queued") ??
-    mine.find((entry) => entry.status === "done") ??
-    mine.find((entry) => entry.status === "error")
+    mine.find((entry) => entry.status === 'downloading') ??
+    mine.find((entry) => entry.status === 'queued') ??
+    mine.find((entry) => entry.status === 'done') ??
+    mine.find((entry) => entry.status === 'error')
   );
 }

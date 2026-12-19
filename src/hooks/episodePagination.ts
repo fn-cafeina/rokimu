@@ -1,4 +1,4 @@
-import type { Episode, EpisodeRange } from "@/types";
+import type { Episode, EpisodeRange } from '@/types';
 
 export function orderEpisodes(episodes: Episode[]): Episode[] {
   return [...episodes].sort((a, b) => {
@@ -40,11 +40,11 @@ function getVisibleEpisodes(
 
 export function computeEpisodePagination(
   episodes: Episode[] | undefined,
-  order: "asc" | "desc",
+  order: 'asc' | 'desc',
   activeRangeIdx: number,
 ): { ranges: EpisodeRange[]; visibleEpisodes: Episode[] } {
   const ordered = episodes != null && episodes.length > 0 ? orderEpisodes(episodes) : [];
   const ranges = buildRanges(ordered);
-  const visibleEpisodes = getVisibleEpisodes(ordered, ranges, activeRangeIdx, order === "asc");
+  const visibleEpisodes = getVisibleEpisodes(ordered, ranges, activeRangeIdx, order === 'asc');
   return { ranges, visibleEpisodes };
 }

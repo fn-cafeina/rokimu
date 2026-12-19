@@ -1,8 +1,8 @@
-import { TIMEOUTS } from "@/config/cache";
-import { SourceError, isCancelled } from "@/utils/errors";
-import { withTimeout } from "@/utils/withTimeout";
+import { TIMEOUTS } from '@/config/cache';
+import { SourceError, isCancelled } from '@/utils/errors';
+import { withTimeout } from '@/utils/withTimeout';
 
-const RELEASES_URL = "https://api.github.com/repos/fn-cafeina/rokimu/releases/latest";
+const RELEASES_URL = 'https://api.github.com/repos/fn-cafeina/rokimu/releases/latest';
 /** Anything smaller is a placeholder, not an installable build. */
 const MIN_APK_BYTES = 5 * 1024 * 1024;
 
@@ -25,11 +25,11 @@ export async function fetchLatestRelease(input: {
   signal: AbortSignal;
 }): Promise<LatestRelease> {
   const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "Rokimu-Android",
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'Rokimu-Android',
   };
   // An unchanged release answers 304, which costs no rate limit
-  if (input.etag != null) headers["If-None-Match"] = input.etag;
+  if (input.etag != null) headers['If-None-Match'] = input.etag;
 
   let res: Response;
   // One helper owns the deadline: a stall here is a timeout the check can
@@ -39,11 +39,11 @@ export async function fetchLatestRelease(input: {
       input.signal,
       TIMEOUTS.UPDATE_CHECK,
       (requestSignal) => fetch(RELEASES_URL, { headers, signal: requestSignal }),
-      "Se agotó el tiempo de búsqueda",
+      'Se agotó el tiempo de búsqueda',
     );
   } catch (err) {
     if (err instanceof SourceError || isCancelled(err)) throw err;
-    throw new SourceError("Error al buscar actualizaciones", "NETWORK_ERROR");
+    throw new SourceError('Error al buscar actualizaciones', 'NETWORK_ERROR');
   }
 
   if (res.status === 304) {
@@ -52,19 +52,19 @@ export async function fetchLatestRelease(input: {
   if (res.status === 404) {
     return { notModified: false, tag: null, apkUrl: null, etag: null };
   }
-  if (!res.ok) throw new SourceError("Error al buscar actualizaciones", "NETWORK_ERROR");
+  if (!res.ok) throw new SourceError('Error al buscar actualizaciones', 'NETWORK_ERROR');
 
   const data = (await res.json()) as {
     tag_name?: string;
     assets?: { name: string; browser_download_url: string; size?: number }[];
   };
-  const tag = (data.tag_name ?? "").replace(/^v/, "").trim();
-  if (!tag) throw new SourceError("Error al buscar actualizaciones", "UNKNOWN");
+  const tag = (data.tag_name ?? '').replace(/^v/, '').trim();
+  if (!tag) throw new SourceError('Error al buscar actualizaciones', 'UNKNOWN');
 
   const apkAsset = data.assets?.find(
     (asset) =>
-      asset.name.toLowerCase().startsWith("rokimu-") &&
-      asset.name.toLowerCase().endsWith(".apk") &&
+      asset.name.toLowerCase().startsWith('rokimu-') &&
+      asset.name.toLowerCase().endsWith('.apk') &&
       (asset.size == null || asset.size > MIN_APK_BYTES),
   );
 
@@ -72,6 +72,6 @@ export async function fetchLatestRelease(input: {
     notModified: false,
     tag,
     apkUrl: apkAsset?.browser_download_url ?? null,
-    etag: res.headers.get("etag"),
+    etag: res.headers.get('etag'),
   };
 }

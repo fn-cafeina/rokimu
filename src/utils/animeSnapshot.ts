@@ -1,7 +1,7 @@
-import type { AnimeDetail } from "@/types";
-import { isAnimeDetail } from "./detailShape";
-import { logger } from "./logger";
-import { storage } from "./storage";
+import type { AnimeDetail } from '@/types';
+import { isAnimeDetail } from './detailShape';
+import { logger } from './logger';
+import { storage } from './storage';
 
 /**
  * Detail kept outside the TTL cache, for as long as it is worth opening with no
@@ -9,7 +9,7 @@ import { storage } from "./storage";
  * expires and is pruned at boot, and without the episode list a saved download
  * has no entry point, since the sheet opens from the detail screen.
  */
-export const ANIME_SNAPSHOT_PREFIX = "anime_snapshot_";
+export const ANIME_SNAPSHOT_PREFIX = 'anime_snapshot_';
 
 const keyFor = (slug: string) => `${ANIME_SNAPSHOT_PREFIX}${slug}`;
 
@@ -18,7 +18,7 @@ export async function saveAnimeSnapshot(slug: string, detail: AnimeDetail): Prom
     await storage.set(keyFor(slug), detail);
   } catch (error) {
     // An offline copy is a convenience; a failed write must not block the screen
-    logger.warn("snapshot", `Failed to save the detail of ${slug}`, error);
+    logger.warn('snapshot', `Failed to save the detail of ${slug}`, error);
   }
 }
 
@@ -26,7 +26,7 @@ export async function loadAnimeSnapshot(slug: string): Promise<AnimeDetail | nul
   const value = await storage.get<unknown>(keyFor(slug));
   if (value == null) return null;
   if (!isAnimeDetail(value)) {
-    logger.warn("snapshot", `Discarding a malformed detail for ${slug}`);
+    logger.warn('snapshot', `Discarding a malformed detail for ${slug}`);
     void forgetAnimeSnapshot(slug);
     return null;
   }

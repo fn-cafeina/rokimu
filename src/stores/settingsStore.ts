@@ -1,13 +1,13 @@
-import { create } from "zustand";
-import { storage } from "@/utils/storage";
-import { persistWithRollback } from "@/utils/persist";
+import { create } from 'zustand';
+import { storage } from '@/utils/storage';
+import { persistWithRollback } from '@/utils/persist';
 
-export const EPISODE_ORDER_KEY = "episode_order";
-export const EPISODE_ORDER_BY_SLUG_KEY = "episode_order_by_slug";
-export const PREFERRED_SERVER_KEY = "preferred_server";
+export const EPISODE_ORDER_KEY = 'episode_order';
+export const EPISODE_ORDER_BY_SLUG_KEY = 'episode_order_by_slug';
+export const PREFERRED_SERVER_KEY = 'preferred_server';
 
-type PreferredServer = "HLS" | "Byse" | null;
-type EpisodeOrder = "asc" | "desc";
+type PreferredServer = 'HLS' | 'Byse' | null;
+type EpisodeOrder = 'asc' | 'desc';
 
 interface SettingsState {
   /** Last order picked anywhere: a new series starts with it */
@@ -25,19 +25,19 @@ interface SettingsState {
 }
 
 function isOrder(value: unknown): value is EpisodeOrder {
-  return value === "asc" || value === "desc";
+  return value === 'asc' || value === 'desc';
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
-  episodeOrder: "asc",
+  episodeOrder: 'asc',
   episodeOrderBySlug: {},
   preferredServer: null,
 
   initialize: (order, preferredServer, bySlug) =>
     set({
-      episodeOrder: isOrder(order) ? order : "asc",
+      episodeOrder: isOrder(order) ? order : 'asc',
       episodeOrderBySlug: bySlug ?? {},
-      preferredServer: preferredServer === "HLS" || preferredServer === "Byse" ? preferredServer : null,
+      preferredServer: preferredServer === 'HLS' || preferredServer === 'Byse' ? preferredServer : null,
     }),
 
   setEpisodeOrder: async (slug, order) => {
@@ -53,7 +53,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           storage.set(EPISODE_ORDER_KEY, order),
         ]).then(() => undefined),
       () => set({ episodeOrderBySlug: previous, episodeOrder: previousOrder }),
-      "settings",
+      'settings',
     );
   },
 
@@ -63,7 +63,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await persistWithRollback(
       () => storage.set(PREFERRED_SERVER_KEY, server),
       () => set({ preferredServer: previous }),
-      "settings",
+      'settings',
     );
   },
 }));

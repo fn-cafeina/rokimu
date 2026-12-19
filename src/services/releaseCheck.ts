@@ -1,8 +1,8 @@
-import Constants from "expo-constants";
-import NetInfo from "@react-native-community/netinfo";
-import { storage } from "@/utils/storage";
-import { logger } from "@/utils/logger";
-import { SourceError } from "@/utils/errors";
+import Constants from 'expo-constants';
+import NetInfo from '@react-native-community/netinfo';
+import { storage } from '@/utils/storage';
+import { logger } from '@/utils/logger';
+import { SourceError } from '@/utils/errors';
 import {
   EMPTY_CHECK,
   dataFromStored,
@@ -11,13 +11,13 @@ import {
   shouldCheck,
   type StoredCheck,
   type UpdateCheckData,
-} from "@/utils/updateCheck";
-import type { ResourceRunner, ResourceState } from "@/utils/resource";
-import { fetchLatestRelease } from "./release";
+} from '@/utils/updateCheck';
+import type { ResourceRunner, ResourceState } from '@/utils/resource';
+import { fetchLatestRelease } from './release';
 
 /** The release the last check kept, so a launch shows it before the network. */
-const UPDATE_STATE_KEY = "update_check_state";
-export const RELEASE_CHECK_KEY = "check";
+const UPDATE_STATE_KEY = 'update_check_state';
+export const RELEASE_CHECK_KEY = 'check';
 
 /**
  * The release check: throttle window, ETag, and the answer the app keeps across
@@ -60,7 +60,7 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
       await storage.set(UPDATE_STATE_KEY, next);
     } catch (error) {
       // Losing the anchor only costs one extra request on the next launch
-      logger.warn("update", "Failed to persist the update check", error);
+      logger.warn('update', 'Failed to persist the update check', error);
     }
   }
 
@@ -68,10 +68,10 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
   function seedCheck(current: string, data: UpdateCheckData | null): void {
     if (data == null) return;
     // A request in flight owns the state and settles it itself
-    if (deps.getCheck().status === "loading") return;
+    if (deps.getCheck().status === 'loading') return;
     deps.setCurrentVersion(current);
     deps.setCheck({
-      status: "success",
+      status: 'success',
       key: RELEASE_CHECK_KEY,
       dataKey: RELEASE_CHECK_KEY,
       data,
@@ -83,7 +83,7 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
   async function runCheck(force: boolean): Promise<boolean> {
     const current = Constants.expoConfig?.version;
     if (!current) {
-      deps.runner.fail(RELEASE_CHECK_KEY, new SourceError("Error al obtener versión", "UNKNOWN"));
+      deps.runner.fail(RELEASE_CHECK_KEY, new SourceError('Error al obtener versión', 'UNKNOWN'));
       return false;
     }
     if (!force && !deps.isEnabled()) return true;
@@ -103,7 +103,7 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
           seedCheck(current, known);
           return true;
         }
-        deps.runner.fail(RELEASE_CHECK_KEY, new SourceError("Sin conexión", "NETWORK_ERROR"));
+        deps.runner.fail(RELEASE_CHECK_KEY, new SourceError('Sin conexión', 'NETWORK_ERROR'));
         return false;
       }
     } catch {
@@ -116,7 +116,7 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
         return known ?? { updateAvailable: null, apkUrl: null };
       }
 
-      const isPrerelease = (release.tag ?? "").includes("-");
+      const isPrerelease = (release.tag ?? '').includes('-');
       const result = {
         updateAvailable:
           release.tag != null && !isPrerelease && isNewer(release.tag, current) ? release.tag : null,
@@ -134,7 +134,7 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
       return result;
     });
 
-    if (outcome.status !== "success") return false;
+    if (outcome.status !== 'success') return false;
     deps.setCurrentVersion(current);
     return true;
   }

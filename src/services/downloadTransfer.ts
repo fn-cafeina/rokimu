@@ -1,11 +1,11 @@
-import { Directory, File } from "expo-file-system";
-import { TIMEOUTS } from "@/config/cache";
-import { SourceError } from "@/utils/errors";
-import { isRetryable, statusOf } from "@/utils/httpError";
-import { backoffDelay } from "@/utils/retry";
-import { logger } from "@/utils/logger";
-import type { HlsInitSegment, HlsSegment } from "./hls";
-import { extensionOf, rangeHeaders, segmentFileName } from "./downloadPaths";
+import { Directory, File } from 'expo-file-system';
+import { TIMEOUTS } from '@/config/cache';
+import { SourceError } from '@/utils/errors';
+import { isRetryable, statusOf } from '@/utils/httpError';
+import { backoffDelay } from '@/utils/retry';
+import { logger } from '@/utils/logger';
+import type { HlsInitSegment, HlsSegment } from './hls';
+import { extensionOf, rangeHeaders, segmentFileName } from './downloadPaths';
 
 // Segment bytes land on disk as the CDN served them, still encrypted
 // One segment is retried on 429/5xx before the worker gives up
@@ -26,7 +26,7 @@ function guardRequest(signal: AbortSignal, timeoutMs: number): RequestGuard {
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   if (signal.aborted) controller.abort();
-  else signal.addEventListener("abort", onAbort, { once: true });
+  else signal.addEventListener('abort', onAbort, { once: true });
 
   let timer: ReturnType<typeof setTimeout>;
   const touch = () => {
@@ -40,7 +40,7 @@ function guardRequest(signal: AbortSignal, timeoutMs: number): RequestGuard {
     touch,
     release: () => {
       clearTimeout(timer);
-      signal.removeEventListener("abort", onAbort);
+      signal.removeEventListener('abort', onAbort);
     },
   };
 }
@@ -48,8 +48,8 @@ function guardRequest(signal: AbortSignal, timeoutMs: number): RequestGuard {
 /** A guard abort is a timeout, not a user cancellation, and says so. */
 function settleRequestError(error: unknown, signal: AbortSignal): unknown {
   if (signal.aborted) return error;
-  if ((error as { name?: string } | null)?.name === "AbortError") {
-    return new SourceError("La descarga se quedó sin respuesta", "TIMEOUT");
+  if ((error as { name?: string } | null)?.name === 'AbortError') {
+    return new SourceError('La descarga se quedó sin respuesta', 'TIMEOUT');
   }
   return error;
 }
@@ -83,9 +83,9 @@ export async function downloadTo(
       });
       if (!written.exists || written.size === 0) {
         // An empty landing is the CDN dropping the body, not a dead segment
-        if (attempt >= DOWNLOAD_ATTEMPTS - 1) throw new SourceError("La descarga quedó vacía", "VIDEO_ERROR");
+        if (attempt >= DOWNLOAD_ATTEMPTS - 1) throw new SourceError('La descarga quedó vacía', 'VIDEO_ERROR');
         const wait = backoffDelay(attempt);
-        logger.warn("download", `Empty download, retrying in ${wait}ms (${attempt + 1}/${DOWNLOAD_ATTEMPTS})`);
+        logger.warn('download', `Empty download, retrying in ${wait}ms (${attempt + 1}/${DOWNLOAD_ATTEMPTS})`);
         await new Promise((resolve) => setTimeout(resolve, wait));
         continue;
       }
@@ -97,8 +97,8 @@ export async function downloadTo(
       // neither is worth losing the whole episode over
       if (!isRetryable(error) || attempt >= DOWNLOAD_ATTEMPTS - 1 || signal.aborted) throw settled;
       const wait = status === 429 ? 2_000 * (attempt + 1) : backoffDelay(attempt);
-      const reason = status != null ? `HTTP ${status}` : "Network error";
-      logger.warn("download", `${reason} from the CDN, retrying in ${wait}ms (${attempt + 1}/${DOWNLOAD_ATTEMPTS})`);
+      const reason = status != null ? `HTTP ${status}` : 'Network error';
+      logger.warn('download', `${reason} from the CDN, retrying in ${wait}ms (${attempt + 1}/${DOWNLOAD_ATTEMPTS})`);
       await new Promise((resolve) => setTimeout(resolve, wait));
     } finally {
       guard.release();
@@ -110,7 +110,7 @@ export async function fetchText(url: string, headers: Record<string, string>, si
   const guard = guardRequest(signal, TIMEOUTS.REQUEST_TIMEOUT);
   try {
     const res = await fetch(url, { headers, signal: guard.signal });
-    if (!res.ok) throw new SourceError(`HTTP ${res.status} al descargar el playlist`, "VIDEO_ERROR");
+    if (!res.ok) throw new SourceError(`HTTP ${res.status} al descargar el playlist`, 'VIDEO_ERROR');
     return await res.text();
   } catch (error) {
     throw settleRequestError(error, signal);
@@ -123,7 +123,7 @@ export async function fetchBytes(url: string, headers: Record<string, string>, s
   const guard = guardRequest(signal, TIMEOUTS.REQUEST_TIMEOUT);
   try {
     const res = await fetch(url, { headers, signal: guard.signal });
-    if (!res.ok) throw new SourceError(`HTTP ${res.status} al descargar la clave`, "VIDEO_ERROR");
+    if (!res.ok) throw new SourceError(`HTTP ${res.status} al descargar la clave`, 'VIDEO_ERROR');
     const buffer = await res.arrayBuffer();
     return new Uint8Array(buffer);
   } catch (error) {
@@ -139,7 +139,7 @@ export async function downloadInit(
   headers: Record<string, string>,
   signal: AbortSignal,
 ): Promise<{ file: string; bytes: number }> {
-  const name = `init${extensionOf(init.uri, ".mp4")}`;
+  const name = `init${extensionOf(init.uri, '.mp4')}`;
   const file = new File(dir, name);
   if (file.exists && file.size > 0) {
     return { file: name, bytes: file.size };

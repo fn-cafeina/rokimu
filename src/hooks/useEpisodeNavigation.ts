@@ -1,13 +1,13 @@
-import { useCallback, useRef, useState } from "react";
-import type { VideoPlayer } from "expo-video";
-import { usePlayerStore } from "@/stores/playerStore";
-import { useHistoryStore } from "@/stores/historyStore";
-import { useDownloadsStore } from "@/stores/downloadsStore";
-import { downloadedForEpisode } from "@/utils/downloadQueue";
-import { findHistoryEntry, makeHistoryEntry, addToHistorySafe } from "@/utils/history";
-import { orderServers } from "@/utils/serverOrder";
-import { useSettingsStore } from "@/stores/settingsStore";
-import type { VideoServer } from "@/types";
+import { useCallback, useRef, useState } from 'react';
+import type { VideoPlayer } from 'expo-video';
+import { usePlayerStore } from '@/stores/playerStore';
+import { useHistoryStore } from '@/stores/historyStore';
+import { useDownloadsStore } from '@/stores/downloadsStore';
+import { downloadedForEpisode } from '@/utils/downloadQueue';
+import { findHistoryEntry, makeHistoryEntry, addToHistorySafe } from '@/utils/history';
+import { orderServers } from '@/utils/serverOrder';
+import { useSettingsStore } from '@/stores/settingsStore';
+import type { VideoServer } from '@/types';
 
 /** A saved episode plays from disk, even offline: no servers, no stream. */
 function playFromDisk(
@@ -39,7 +39,7 @@ export function useEpisodeNavigation(player: VideoPlayer, animeTitle: string, an
   const addToHistory = useHistoryStore((s) => s.addToHistory);
 
   const [loading, setLoading] = useState(false);
-  const [currentEpNumber, setCurrentEpNumber] = useState<string>("");
+  const [currentEpNumber, setCurrentEpNumber] = useState<string>('');
   const attemptRef = useRef(0);
 
   const resolveAndPlay = useCallback(
@@ -59,7 +59,7 @@ export function useEpisodeNavigation(player: VideoPlayer, animeTitle: string, an
 
       const ct = player.currentTime;
       const dur = player.duration;
-      if (ct > 10 && dur > 0 && prevEpNumber !== "" && prevEpNumber !== targetEp.number) {
+      if (ct > 10 && dur > 0 && prevEpNumber !== '' && prevEpNumber !== targetEp.number) {
         record(prevEpNumber, ct, dur);
       }
 
@@ -76,20 +76,20 @@ export function useEpisodeNavigation(player: VideoPlayer, animeTitle: string, an
         // Each store operation owns its own auth ladder; this only sequences
         // them and surfaces orchestrator failures into the stream resource
         const serversOutcome = await store.fetchServers(targetSlug, targetEp.number);
-        if (serversOutcome.status === "cancelled") return;
-        if (serversOutcome.status === "error") {
+        if (serversOutcome.status === 'cancelled') return;
+        if (serversOutcome.status === 'error') {
           store.failStream(serversOutcome.error);
           return;
         }
 
         const server = pickServer(serversOutcome.data, lastLanguage);
         if (server == null) {
-          store.failStream({ type: "UNKNOWN", message: "No hay servidor disponible" });
+          store.failStream({ type: 'UNKNOWN', message: 'No hay servidor disponible' });
           return;
         }
 
         const streamOutcome = await store.resolveStream(server, { slug: targetSlug, number: targetEp.number });
-        if (streamOutcome.status !== "success") return;
+        if (streamOutcome.status !== 'success') return;
 
         const existing = findHistoryEntry(useHistoryStore.getState().lastViewed, targetSlug, targetEp.number);
         setCurrentEpNumber(targetEp.number);

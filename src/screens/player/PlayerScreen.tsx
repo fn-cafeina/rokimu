@@ -1,29 +1,29 @@
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { PlayerControls } from "@/screens/player/components/PlayerControls";
-import { orderEpisodes } from "@/hooks/episodePagination";
-import { useAnimeDetail } from "@/hooks/useAnimeDetail";
-import { useEpisodeNavigation } from "@/hooks/useEpisodeNavigation";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import { usePlayerStore } from "@/stores/playerStore";
-import { setupImmersiveMode, cleanupImmersiveMode } from "@/services/playerUI";
-import { StatusBar } from "expo-status-bar";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { useLocalSearchParams, router } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useStreamPlayback } from "./useStreamPlayback";
-import { useProgressSaving } from "./useProgressSaving";
-import { useSkipTimes } from "./useSkipTimes";
-import { useNextEpisodeCountdown } from "./useNextEpisodeCountdown";
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { PlayerControls } from '@/screens/player/components/PlayerControls';
+import { orderEpisodes } from '@/hooks/episodePagination';
+import { useAnimeDetail } from '@/hooks/useAnimeDetail';
+import { useEpisodeNavigation } from '@/hooks/useEpisodeNavigation';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { usePlayerStore } from '@/stores/playerStore';
+import { setupImmersiveMode, cleanupImmersiveMode } from '@/services/playerUI';
+import { StatusBar } from 'expo-status-bar';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useLocalSearchParams, router } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStreamPlayback } from './useStreamPlayback';
+import { useProgressSaving } from './useProgressSaving';
+import { useSkipTimes } from './useSkipTimes';
+import { useNextEpisodeCountdown } from './useNextEpisodeCountdown';
 
 function PlayerContent() {
   const params = useLocalSearchParams<{ slug?: string; number?: string; title?: string; image?: string }>();
-  const slug = params.slug ?? "";
-  const number = params.number ?? "";
-  const title = params.title ?? "";
-  const image = params.image ?? "";
+  const slug = params.slug ?? '';
+  const number = params.number ?? '';
+  const title = params.title ?? '';
+  const image = params.image ?? '';
   const insets = useSafeAreaInsets();
 
   const stream = usePlayerStore((s) => s.stream);
@@ -101,14 +101,14 @@ function PlayerContent() {
   const hasPlayedRef = useRef(false);
 
   useEffect(() => {
-    const sub = player.addListener("playingChange", ({ isPlaying: playing }) => {
+    const sub = player.addListener('playingChange', ({ isPlaying: playing }) => {
       if (playing) hasPlayedRef.current = true;
     });
     return () => { sub.remove(); };
   }, [player]);
 
   useEffect(() => {
-    const sub = player.addListener("playToEnd", () => {
+    const sub = player.addListener('playToEnd', () => {
       if (nextEpisode && hasPlayedRef.current) {
         hasPlayedRef.current = false;
         startNextEpisodeCountdown();
@@ -119,10 +119,10 @@ function PlayerContent() {
 
   // A failed stream resolution is a real failure: show it honestly with a
   // retry that re-runs the full servers + stream path
-  if (stream.status === "error") {
+  if (stream.status === 'error') {
     const retryNumber = currentEpNumber || number;
     return (
-      <View className="flex-1 bg-black">
+      <View className='flex-1 bg-black'>
         <ErrorState
           error={stream.error}
           onRetry={() => {
@@ -134,9 +134,9 @@ function PlayerContent() {
   }
 
   return (
-    <View className="flex-1 bg-black">
+    <View className='flex-1 bg-black'>
       <StatusBar hidden />
-      <VideoView key={streamUrl ?? "no-stream"} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" />
+      <VideoView key={streamUrl ?? 'no-stream'} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit='contain' />
       <PlayerControls
         player={player}
         animeTitle={title}

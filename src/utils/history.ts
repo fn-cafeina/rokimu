@@ -1,4 +1,4 @@
-import type { HistoryItem } from "@/types";
+import type { HistoryItem } from '@/types';
 
 /**
  * Episodes the watch history keeps. It is the only record of progress, so the

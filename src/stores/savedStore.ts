@@ -1,12 +1,12 @@
-import { create } from "zustand";
-import type { Anime } from "@/types";
-import { persistWithRollback } from "@/utils/persist";
-import { storage } from "@/utils/storage";
-import { forgetAnimeSnapshot } from "@/utils/animeSnapshot";
-import { hasDownloadFor } from "@/utils/downloadQueue";
-import { useDownloadsStore } from "./downloadsStore";
+import { create } from 'zustand';
+import type { Anime } from '@/types';
+import { persistWithRollback } from '@/utils/persist';
+import { storage } from '@/utils/storage';
+import { forgetAnimeSnapshot } from '@/utils/animeSnapshot';
+import { hasDownloadFor } from '@/utils/downloadQueue';
+import { useDownloadsStore } from './downloadsStore';
 
-export const SAVED_KEY = "saved_animes";
+export const SAVED_KEY = 'saved_animes';
 
 interface SavedState {
   saved: Anime[];
@@ -33,7 +33,7 @@ export const useSavedStore = create<SavedState>((set, get) => ({
     await persistWithRollback(
       () => storage.set(SAVED_KEY, updated),
       () => set({ saved: previous }),
-      "savedStore",
+      'savedStore',
     );
 
     // Out of the library with nothing downloaded: the saved detail has no

@@ -1,17 +1,17 @@
-import { useDownloadsStore, DOWNLOADS_KEY, DOWNLOAD_CONCURRENCY_KEY, DEFAULT_DOWNLOAD_CONCURRENCY, type DownloadEntry } from "@/stores/downloadsStore";
-import { useHistoryStore, HISTORY_KEY } from "@/stores/historyStore";
-import { useSavedStore, SAVED_KEY } from "@/stores/savedStore";
-import { useSettingsStore, EPISODE_ORDER_KEY, EPISODE_ORDER_BY_SLUG_KEY, PREFERRED_SERVER_KEY } from "@/stores/settingsStore";
-import { useUpdateStore, UPDATE_CHECK_KEY } from "@/stores/updateStore";
-import { isWorthKeepingOffline } from "@/hooks/useAnimeSnapshot";
-import { prunePersistedRanges } from "@/hooks/usePersistedRange";
-import { resetToPortrait } from "@/services/playerUI";
-import { scanDownloadFolders } from "@/services/downloadPaths";
-import { pruneAnimeSnapshots } from "@/utils/animeSnapshot";
-import { purgeSourceCache, pruneExpiredCache } from "@/utils/cache";
-import { logger } from "@/utils/logger";
-import { storage } from "@/utils/storage";
-import type { Anime, HistoryItem } from "@/types";
+import { useDownloadsStore, DOWNLOADS_KEY, DOWNLOAD_CONCURRENCY_KEY, DEFAULT_DOWNLOAD_CONCURRENCY, type DownloadEntry } from '@/stores/downloadsStore';
+import { useHistoryStore, HISTORY_KEY } from '@/stores/historyStore';
+import { useSavedStore, SAVED_KEY } from '@/stores/savedStore';
+import { useSettingsStore, EPISODE_ORDER_KEY, EPISODE_ORDER_BY_SLUG_KEY, PREFERRED_SERVER_KEY } from '@/stores/settingsStore';
+import { useUpdateStore, UPDATE_CHECK_KEY } from '@/stores/updateStore';
+import { isWorthKeepingOffline } from '@/hooks/useAnimeSnapshot';
+import { prunePersistedRanges } from '@/hooks/usePersistedRange';
+import { resetToPortrait } from '@/services/playerUI';
+import { scanDownloadFolders } from '@/services/downloadPaths';
+import { pruneAnimeSnapshots } from '@/utils/animeSnapshot';
+import { purgeSourceCache, pruneExpiredCache } from '@/utils/cache';
+import { logger } from '@/utils/logger';
+import { storage } from '@/utils/storage';
+import type { Anime, HistoryItem } from '@/types';
 
 const UPDATE_CHECK_ATTEMPTS = 3;
 const UPDATE_CHECK_RETRY_DELAY = 2000;
@@ -60,9 +60,9 @@ export async function bootApp(): Promise<void> {
   useHistoryStore.getState().initialize((values[HISTORY_KEY] as HistoryItem[] | undefined) ?? []);
   useSavedStore.getState().initialize((values[SAVED_KEY] as Anime[] | undefined) ?? []);
   useSettingsStore.getState().initialize(
-    (values[EPISODE_ORDER_KEY] as "asc" | "desc" | undefined) ?? "asc",
-    (values[PREFERRED_SERVER_KEY] as "HLS" | "Byse" | null | undefined) ?? null,
-    (values[EPISODE_ORDER_BY_SLUG_KEY] as Record<string, "asc" | "desc"> | undefined) ?? {},
+    (values[EPISODE_ORDER_KEY] as 'asc' | 'desc' | undefined) ?? 'asc',
+    (values[PREFERRED_SERVER_KEY] as 'HLS' | 'Byse' | null | undefined) ?? null,
+    (values[EPISODE_ORDER_BY_SLUG_KEY] as Record<string, 'asc' | 'desc'> | undefined) ?? {},
   );
   const updateCheckEnabled = values[UPDATE_CHECK_KEY] as boolean | undefined;
   useUpdateStore.getState().initialize(updateCheckEnabled !== false);
@@ -75,7 +75,7 @@ export async function bootApp(): Promise<void> {
   // for the lists that decide what is still worth keeping offline
   void pruneAnimeSnapshots(isWorthKeepingOffline);
   void prunePersistedRanges(isWorthKeepingOffline);
-  logger.info("lifecycle", "App boot complete");
+  logger.info('lifecycle', 'App boot complete');
 
   if (updateCheckEnabled !== false) {
     runUpdateCheckWithRetry();

@@ -1,16 +1,16 @@
-import { create } from "zustand";
+import { create } from 'zustand';
 import {
   downloadEpisode,
   toDownloadError,
   type EpisodeTarget,
-} from "@/services/downloader";
+} from '@/services/downloader';
 import {
   deleteDownloadFolder,
   deleteEpisodeDownload,
   isEpisodeDownloaded,
-} from "@/services/downloadPaths";
-import { storage } from "@/utils/storage";
-import { logger } from "@/utils/logger";
+} from '@/services/downloadPaths';
+import { storage } from '@/utils/storage';
+import { logger } from '@/utils/logger';
 import {
   classifyFolders,
   downloadKey,
@@ -21,13 +21,13 @@ import {
   type DownloadStatus,
   type DownloadedFolder,
   type QueuedEntry,
-} from "@/utils/downloadQueue";
+} from '@/utils/downloadQueue';
 
 export { downloadKey };
 export type { DownloadStatus };
 
-export const DOWNLOADS_KEY = "downloads_index";
-export const DOWNLOAD_CONCURRENCY_KEY = "downloads_concurrency";
+export const DOWNLOADS_KEY = 'downloads_index';
+export const DOWNLOAD_CONCURRENCY_KEY = 'downloads_concurrency';
 
 export const MIN_DOWNLOAD_CONCURRENCY = 1;
 export const MAX_DOWNLOAD_CONCURRENCY = 3;
@@ -69,10 +69,10 @@ let activeWorkers = 0;
 function persist(entries: Record<string, DownloadEntry>): void {
   // Interrupted downloads persist as queued: the app resumes them on boot
   const snapshot = Object.values(entries).map((entry) =>
-    entry.status === "downloading" ? { ...entry, status: "queued" as const } : entry,
+    entry.status === 'downloading' ? { ...entry, status: 'queued' as const } : entry,
   );
   void storage.set(DOWNLOADS_KEY, snapshot).catch((error) => {
-    logger.warn("downloads", "Failed to persist index", error);
+    logger.warn('downloads', 'Failed to persist index', error);
   });
 }
 
@@ -83,7 +83,7 @@ function updateEntry(
   const { entries } = useDownloadsStore.getState();
   const existing = entries[key];
   if (existing == null) return;
-  const next = typeof patch === "function" ? patch(existing) : patch;
+  const next = typeof patch === 'function' ? patch(existing) : patch;
   useDownloadsStore.setState({ entries: { ...entries, [key]: { ...existing, ...next } } });
 }
 
@@ -99,7 +99,7 @@ async function runDownload(input: DownloadInput, resume: boolean): Promise<void>
   const controller = new AbortController();
   controllers.set(key, controller);
   activeWorkers += 1;
-  updateEntry(key, { status: "downloading", error: null, segmentsDone: 0, segmentsTotal: 0, bytes: 0 });
+  updateEntry(key, { status: 'downloading', error: null, segmentsDone: 0, segmentsTotal: 0, bytes: 0 });
 
   try {
     // Progress lands in the store: one update per segment re-rendered every
@@ -121,7 +121,7 @@ async function runDownload(input: DownloadInput, resume: boolean): Promise<void>
       { resume },
     );
     updateEntry(key, {
-      status: "done",
+      status: 'done',
       bytes: result.bytes,
       segmentsTotal: result.segmentsTotal,
       segmentsDone: result.segmentsTotal,
@@ -130,11 +130,11 @@ async function runDownload(input: DownloadInput, resume: boolean): Promise<void>
     });
   } catch (error) {
     if (controller.signal.aborted) {
-      logger.info("download", `Cancelled ${key}`);
+      logger.info('download', `Cancelled ${key}`);
     } else {
       const appError = toDownloadError(error);
-      logger.warn("download", `Failed ${key}: ${appError.message}`, error);
-      updateEntry(key, { status: "error", error: appError.message });
+      logger.warn('download', `Failed ${key}: ${appError.message}`, error);
+      updateEntry(key, { status: 'error', error: appError.message });
     }
   } finally {
     // Only the worker that still owns the key cleans up: cancel and download
@@ -148,7 +148,7 @@ async function runDownload(input: DownloadInput, resume: boolean): Promise<void>
         try {
           deleteEpisodeDownload(target.slug, target.number, target.language);
         } catch (error) {
-          logger.warn("download", `Failed to delete files for ${key}`, error);
+          logger.warn('download', `Failed to delete files for ${key}`, error);
         }
       }
     }
@@ -168,7 +168,7 @@ async function persistRemoval(entries: Record<string, DownloadEntry>): Promise<v
   try {
     await storage.set(DOWNLOADS_KEY, Object.values(entries));
   } catch (error) {
-    logger.error("downloads", "Failed to persist the removal", error);
+    logger.error('downloads', 'Failed to persist the removal', error);
   }
 }
 
@@ -203,7 +203,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
     );
     for (const entry of dropped) {
       logger.info(
-        "download",
+        'download',
         `Dropping ${downloadKey(entry.slug, entry.number, entry.language)}: playlist missing`,
       );
     }
@@ -222,14 +222,14 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       const key = downloadKey(record.slug, record.number, record.language);
       kept[key] = {
         ...record,
-        status: "done",
+        status: 'done',
         segmentsDone: 0,
         segmentsTotal: 0,
         bytes: 0,
         playlistUri: folder.playlistUri,
         error: null,
       };
-      logger.info("download", `Adopted ${key}: the index had lost it`);
+      logger.info('download', `Adopted ${key}: the index had lost it`);
     }
     for (const index of drop) {
       const folder = folders[index];
@@ -252,7 +252,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
   enqueue: (input) => {
     const key = downloadKey(input.slug, input.number, input.language ?? null);
     const existing = get().entries[key];
-    if (existing?.status === "queued" || existing?.status === "downloading" || existing?.status === "done") return;
+    if (existing?.status === 'queued' || existing?.status === 'downloading' || existing?.status === 'done') return;
 
     const entry: DownloadEntry = {
       slug: input.slug,
@@ -260,7 +260,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       title: input.title,
       image: input.image,
       language: input.language ?? null,
-      status: "queued",
+      status: 'queued',
       segmentsDone: 0,
       segmentsTotal: 0,
       bytes: 0,
@@ -288,7 +288,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       try {
         deleteEpisodeDownload(entry.slug, entry.number, entry.language);
       } catch (error) {
-        logger.warn("download", `Failed to delete files for ${key}`, error);
+        logger.warn('download', `Failed to delete files for ${key}`, error);
       }
     }
   },
@@ -308,7 +308,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       try {
         deleteEpisodeDownload(entry.slug, entry.number, entry.language);
       } catch (error) {
-        logger.warn("download", `Failed to delete files for ${key}`, error);
+        logger.warn('download', `Failed to delete files for ${key}`, error);
       }
     }
     // The files are gone: restoring the entry on a failed write would offer a
@@ -327,7 +327,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       await storage.set(DOWNLOAD_CONCURRENCY_KEY, concurrency);
     } catch (error) {
       set({ concurrency: previous });
-      logger.error("downloads", "Failed to persist concurrency", error);
+      logger.error('downloads', 'Failed to persist concurrency', error);
     }
   },
 }));

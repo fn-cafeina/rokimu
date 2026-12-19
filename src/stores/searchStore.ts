@@ -1,12 +1,12 @@
-import { create } from "zustand";
-import { source, type RawSearchItem } from "@/services/source";
-import { loadCached } from "@/utils/cache";
-import { withAuthRetry } from "@/utils/retry";
-import { ResourceRunner, resourceInitialState, type ResourceState } from "@/utils/resource";
-import { logger } from "@/utils/logger";
-import { CACHE_PREFIXES, CACHE_TTL, STALE_FRACTION } from "@/config/cache";
-import { coverUrl } from "@/config/source";
-import type { Anime } from "@/types";
+import { create } from 'zustand';
+import { source, type RawSearchItem } from '@/services/source';
+import { loadCached } from '@/utils/cache';
+import { withAuthRetry } from '@/utils/retry';
+import { ResourceRunner, resourceInitialState, type ResourceState } from '@/utils/resource';
+import { logger } from '@/utils/logger';
+import { CACHE_PREFIXES, CACHE_TTL, STALE_FRACTION } from '@/config/cache';
+import { coverUrl } from '@/config/source';
+import type { Anime } from '@/types';
 
 // One cache entry per query.
 // The query itself is the key: collapsing punctuation merged distinct queries
@@ -48,7 +48,7 @@ function toAnime(item: RawSearchItem): Anime {
     title: item.title,
     image: coverUrl(item.id),
     url: item.slug,
-    status: item.categoryName ?? "",
+    status: item.categoryName ?? '',
   };
 }
 
@@ -63,14 +63,14 @@ interface SearchState {
 
 export const useSearchStore = create<SearchState>((set, get) => {
   const resultsRunner = new ResourceRunner<Anime[]>({
-    tag: "search",
+    tag: 'search',
     get: () => get().results,
     set: (results) => set({ results }),
   });
 
   return {
     results: resourceInitialState<Anime[]>(),
-    lastSearchTerm: "",
+    lastSearchTerm: '',
 
     fetchSearch: async (query: string, force = false) => {
       const trimmed = query.trim();
@@ -84,7 +84,7 @@ export const useSearchStore = create<SearchState>((set, get) => {
         if (!force) {
           const memory = memoryGet(cacheKey);
           if (memory != null) {
-            logger.debug("search", `Memory hit for "${trimmed}" (${memory.length} items)`);
+            logger.debug('search', `Memory hit for "${trimmed}" (${memory.length} items)`);
             return memory.map(toAnime);
           }
         }
@@ -98,7 +98,7 @@ export const useSearchStore = create<SearchState>((set, get) => {
           {
             signal,
             maxRetries: 2,
-            tag: "search",
+            tag: 'search',
           },
         );
         if (raw.length > 0) memorySet(cacheKey, raw);

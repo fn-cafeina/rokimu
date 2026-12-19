@@ -1,10 +1,10 @@
-import type { Anime } from "@/types";
-import { useSavedStore } from "@/stores/savedStore";
-import { ACCENT_COLOR } from "@/config/theme";
-import Feather from "@expo/vector-icons/Feather";
-import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
+import type { Anime } from '@/types';
+import { useSavedStore } from '@/stores/savedStore';
+import { ACCENT_COLOR } from '@/config/theme';
+import Feather from '@expo/vector-icons/Feather';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
 
 interface DetailTopBarProps {
   anime: Anime | null;
@@ -21,16 +21,16 @@ export function DetailTopBar({ anime, onBack }: DetailTopBarProps) {
   const isSaved = anime != null && saved.some((item) => item.url === anime.url);
 
   return (
-    <View className="flex-row items-center px-2 py-1" style={{ marginTop: insets.top }}>
+    <View className='flex-row items-center px-2 py-1' style={{ marginTop: insets.top }}>
       <AnimatedPressable
         onPress={onBack}
-        accessibilityLabel="Volver"
+        accessibilityLabel='Volver'
         hitSlop={8}
-        className="min-h-12 min-w-12 items-center justify-center rounded-full"
+        className='min-h-12 min-w-12 items-center justify-center rounded-full'
       >
-        <Feather name="arrow-left" size={20} color="#FFFFFF" />
+        <Feather name='arrow-left' size={20} color='#FFFFFF' />
       </AnimatedPressable>
-      <View className="flex-1" />
+      <View className='flex-1' />
       <AnimatedPressable
         disabled={anime == null && !isSaved}
         onPress={() => {
@@ -42,13 +42,13 @@ export function DetailTopBar({ anime, onBack }: DetailTopBarProps) {
             status: anime.status,
           });
         }}
-        accessibilityLabel={isSaved ? "Quitar de la biblioteca" : "Guardar en la biblioteca"}
+        accessibilityLabel={isSaved ? 'Quitar de la biblioteca' : 'Guardar en la biblioteca'}
         accessibilityState={{ selected: isSaved }}
         hitSlop={8}
         hapticFeedback={true}
-        className="min-h-12 min-w-12 items-center justify-center rounded-full"
+        className='min-h-12 min-w-12 items-center justify-center rounded-full'
       >
-        <Feather name="bookmark" size={20} color={isSaved ? ACCENT_COLOR : "#FFFFFF"} />
+        <Feather name='bookmark' size={20} color={isSaved ? ACCENT_COLOR : '#FFFFFF'} />
       </AnimatedPressable>
     </View>
   );

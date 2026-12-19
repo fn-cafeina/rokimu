@@ -1,21 +1,21 @@
-import { create } from "zustand";
-import { source } from "@/services/source";
-import { CACHE_PREFIXES, CACHE_TTL } from "@/config/cache";
-import { loadCached, resolveStreamCached, invalidateCachedStream } from "@/utils/cache";
-import { storage } from "@/utils/storage";
-import { logger } from "@/utils/logger";
-import { SourceError, isAuthError, isCancelled, toAppError } from "@/utils/errors";
-import { withAuthRetry } from "@/utils/retry";
-import { findServer } from "@/utils/serverOrder";
+import { create } from 'zustand';
+import { source } from '@/services/source';
+import { CACHE_PREFIXES, CACHE_TTL } from '@/config/cache';
+import { loadCached, resolveStreamCached, invalidateCachedStream } from '@/utils/cache';
+import { storage } from '@/utils/storage';
+import { logger } from '@/utils/logger';
+import { SourceError, isAuthError, isCancelled, toAppError } from '@/utils/errors';
+import { withAuthRetry } from '@/utils/retry';
+import { findServer } from '@/utils/serverOrder';
 import {
   ResourceRunner,
   resourceInitialState,
   type LoadOutcome,
   type ResourceState,
-} from "@/utils/resource";
-import type { AppError, StreamUrlResult, VideoServer } from "@/types";
+} from '@/utils/resource';
+import type { AppError, StreamUrlResult, VideoServer } from '@/types';
 
-const STREAM_KEY = "stream";
+const STREAM_KEY = 'stream';
 
 interface PlayerState {
   servers: ResourceState<VideoServer[]>;
@@ -34,12 +34,12 @@ interface PlayerState {
 
 export const usePlayerStore = create<PlayerState>((set, get) => {
   const serversRunner = new ResourceRunner<VideoServer[]>({
-    tag: "servers",
+    tag: 'servers',
     get: () => get().servers,
     set: (servers) => set({ servers }),
   });
   const streamRunner = new ResourceRunner<StreamUrlResult>({
-    tag: "stream",
+    tag: 'stream',
     get: () => get().stream,
     set: (stream) => set({ stream }),
   });
@@ -89,11 +89,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     lastStreamServer = chosen;
     try {
       const resolved = await resolveStreamCached(chosen, { force, signal });
-      if (resolved == null) throw new SourceError("No se pudo resolver el stream", "VIDEO_ERROR");
+      if (resolved == null) throw new SourceError('No se pudo resolver el stream', 'VIDEO_ERROR');
       return resolved;
     } catch (error) {
       if (isAuthError(error) || isCancelled(error)) throw error;
-      logger.warn("stream", `Chain dead on ${chosen.title} (${chosen.language}): ${toAppError(error).type}`);
+      logger.warn('stream', `Chain dead on ${chosen.title} (${chosen.language}): ${toAppError(error).type}`);
       dropPlaybackArtifacts();
       const same = findServer(await loadServers(ctx, signal, true), chosen);
       if (same == null) throw error;
@@ -115,7 +115,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       return serversRunner.load(key, (signal) =>
         withAuthRetry(
           (attempt) => loadServers({ slug, number }, signal, attempt > 0 || force),
-          { signal, maxRetries: 2, tag: "servers" },
+          { signal, maxRetries: 2, tag: 'servers' },
         ),
       );
     },
@@ -126,15 +126,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         withAuthRetry((attempt) => resolveChosen(ctx, signal, server, attempt > 0), {
           signal,
           maxRetries: 2,
-          tag: "stream",
+          tag: 'stream',
         }),
       );
-      if (outcome.status === "error") dropPlaybackArtifacts();
+      if (outcome.status === 'error') dropPlaybackArtifacts();
       return outcome;
     },
 
     failStream: (error: AppError) => {
-      logger.warn("stream", `Stream failed upstream: ${error.type}: ${error.message}`);
+      logger.warn('stream', `Stream failed upstream: ${error.type}: ${error.message}`);
       dropPlaybackArtifacts();
       streamRunner.fail(STREAM_KEY, error);
     },
@@ -147,7 +147,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       set({
         streamEpisodeNumber: number,
         stream: {
-          status: "success",
+          status: 'success',
           key: STREAM_KEY,
           dataKey: STREAM_KEY,
           data: { url: playlistUri },

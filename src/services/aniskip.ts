@@ -1,16 +1,16 @@
-import { CACHE_PREFIXES, CACHE_TTL, TIMEOUTS } from "@/config/cache";
-import type { SkipInterval, SkipTimes } from "@/types";
-import { loadCached } from "@/utils/cache";
-import { logger } from "@/utils/logger";
-import { storage } from "@/utils/storage";
+import { CACHE_PREFIXES, CACHE_TTL, TIMEOUTS } from '@/config/cache';
+import type { SkipInterval, SkipTimes } from '@/types';
+import { loadCached } from '@/utils/cache';
+import { logger } from '@/utils/logger';
+import { storage } from '@/utils/storage';
 
-const ANISKIP_URL = "https://api.aniskip.com/v2/skip-times";
-const ANILIST_URL = "https://graphql.anilist.co";
+const ANISKIP_URL = 'https://api.aniskip.com/v2/skip-times';
+const ANILIST_URL = 'https://graphql.anilist.co';
 
 // The malId lives outside the TTL cache: a title never stops mapping to the
 // same anime. 0 records a failed match so a Spanish-only title does not cost
 // one AniList request on every playback.
-const MAL_KEY_PREFIX = "aniskip_mal";
+const MAL_KEY_PREFIX = 'aniskip_mal';
 
 /**
  * The site gives no MAL id and AniSkip keys everything off one, so the title
@@ -20,10 +20,10 @@ const MAL_KEY_PREFIX = "aniskip_mal";
  */
 export function normalizeTitle(value: string): string {
   return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
@@ -56,10 +56,10 @@ export function parseSkipResponse(body: string): SkipTimes {
   const out: SkipTimes = { op: null, ed: null };
   for (const result of parsed?.results ?? []) {
     const { startTime, endTime } = result.interval ?? {};
-    if (typeof startTime !== "number" || typeof endTime !== "number") continue;
+    if (typeof startTime !== 'number' || typeof endTime !== 'number') continue;
     const interval: SkipInterval = { start: startTime, end: endTime };
-    if (result.skipType === "op" && out.op == null) out.op = interval;
-    if (result.skipType === "ed" && out.ed == null) out.ed = interval;
+    if (result.skipType === 'op' && out.op == null) out.op = interval;
+    if (result.skipType === 'ed' && out.ed == null) out.ed = interval;
   }
   return out;
 }
@@ -69,13 +69,13 @@ async function fetchWithTimeout(url: string, init: RequestInit, signal: AbortSig
   const controller = new AbortController();
   const onAbort = (): void => controller.abort();
   if (signal.aborted) controller.abort();
-  else signal.addEventListener("abort", onAbort, { once: true });
+  else signal.addEventListener('abort', onAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), TIMEOUTS.UPDATE_CHECK);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
-    signal.removeEventListener("abort", onAbort);
+    signal.removeEventListener('abort', onAbort);
   }
 }
 
@@ -89,10 +89,10 @@ async function queryAniList(title: string, signal: AbortSignal): Promise<AniList
   const res = await fetchWithTimeout(
     ANILIST_URL,
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        query: "query ($search: String) { Media(search: $search, type: ANIME) { idMal title { romaji english } synonyms } }",
+        query: 'query ($search: String) { Media(search: $search, type: ANIME) { idMal title { romaji english } synonyms } }',
         variables: { search: title },
       }),
     },
@@ -105,7 +105,7 @@ async function queryAniList(title: string, signal: AbortSignal): Promise<AniList
 
 function mediaTitles(media: AniListMedia): string[] {
   return [media.title?.romaji, media.title?.english, ...(media.synonyms ?? [])]
-    .filter((name): name is string => typeof name === "string");
+    .filter((name): name is string => typeof name === 'string');
 }
 
 async function resolveMalId(slug: string, title: string, signal: AbortSignal): Promise<number | null> {
@@ -118,24 +118,24 @@ async function resolveMalId(slug: string, title: string, signal: AbortSignal): P
     if (title.trim().length < 4) return null;
 
     const media = await queryAniList(title, signal);
-    const idMal = typeof media?.idMal === "number" ? media.idMal : null;
+    const idMal = typeof media?.idMal === 'number' ? media.idMal : null;
     if (media == null || idMal == null) {
       await storage.set(key, 0);
       return null;
     }
     if (!titleMatches(title, mediaTitles(media))) {
-      logger.info("aniskip", `No confident MAL match for "${title}" (AniList offered ${idMal})`);
+      logger.info('aniskip', `No confident MAL match for "${title}" (AniList offered ${idMal})`);
       await storage.set(key, 0);
       return null;
     }
-    logger.debug("aniskip", `${slug} → MAL ${idMal}`);
+    logger.debug('aniskip', `${slug} → MAL ${idMal}`);
     await storage.set(key, idMal);
     return idMal;
   } catch (error) {
     // Skip times are a convenience: a failed lookup leaves the player without
     // the button but never touches playback
-    if ((error as { name?: string } | null)?.name === "AbortError") throw error;
-    logger.warn("aniskip", `MAL id lookup failed for ${slug}`, error);
+    if ((error as { name?: string } | null)?.name === 'AbortError') throw error;
+    logger.warn('aniskip', `MAL id lookup failed for ${slug}`, error);
     return null;
   }
 }
@@ -159,7 +159,7 @@ export async function fetchSkipTimesCached(
       const malId = await resolveMalId(slug, title, signal);
       if (malId == null) return { op: null, ed: null };
       const url = `${ANISKIP_URL}/${malId}/${encodeURIComponent(number)}?types=op&types=ed&episodeLength=0`;
-      const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } }, signal);
+      const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, signal);
       // 404 is AniSkip's "no skip times" answer, not a failure
       if (!res.ok) return { op: null, ed: null };
       return parseSkipResponse(await res.text());

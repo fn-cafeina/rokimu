@@ -1,9 +1,9 @@
-import React, { memo, useCallback } from "react";
-import { View, Text } from "react-native";
-import type { Anime, HistoryItem } from "@/types";
-import { navigateToAnime } from "@/utils/navigation";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
-import { ImageWithLoader } from "@/components/ui/ImageWithLoader";
+import React, { memo, useCallback } from 'react';
+import { View, Text } from 'react-native';
+import type { Anime, HistoryItem } from '@/types';
+import { navigateToAnime } from '@/utils/navigation';
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
+import { ImageWithLoader } from '@/components/ui/ImageWithLoader';
 
 interface AnimeCardProps {
   anime: Anime | HistoryItem;
@@ -27,18 +27,18 @@ export const AnimeCard = memo(function AnimeCard({ anime, width, onPress }: Anim
       onPress={handlePress}
       style={[{ width }]}
       accessibilityLabel={`Anime: ${anime.title}`}
-      accessibilityHint="Presiona para ver detalles"
+      accessibilityHint='Presiona para ver detalles'
       hapticFeedback={true}
     >
-      <View className="relative">
-        <View className="overflow-hidden rounded-xl bg-neutral-800" style={{ width, height: cardHeight }}>
+      <View className='relative'>
+        <View className='overflow-hidden rounded-xl bg-neutral-800' style={{ width, height: cardHeight }}>
           <ImageWithLoader
             uri={anime.image}
-            style={{ width, height: cardHeight } as import("react-native").ImageStyle}
+            style={{ width, height: cardHeight } as import('react-native').ImageStyle}
           />
         </View>
       </View>
-      <Text className="mt-2 text-sm font-medium text-white" numberOfLines={2}>
+      <Text className='mt-2 text-sm font-medium text-white' numberOfLines={2}>
         {anime.title}
       </Text>
     </AnimatedPressable>

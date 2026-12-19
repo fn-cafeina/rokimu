@@ -1,16 +1,16 @@
-import { useCallback, useMemo, useState } from "react";
-import type { AppError, Episode, VideoServer } from "@/types";
-import { usePlayerStore } from "@/stores/playerStore";
-import { useSettingsStore } from "@/stores/settingsStore";
-import { useHistoryStore } from "@/stores/historyStore";
-import { useAnimeDetail } from "./useAnimeDetail";
-import { usePersistedRange } from "./usePersistedRange";
-import { computeEpisodePagination } from "./episodePagination";
-import { errorFor, isLoadingFor } from "@/utils/resource";
-import { findHistoryEntry, makeHistoryEntry, addToHistorySafe } from "@/utils/history";
-import { navigateToPlayer } from "@/utils/navigation";
-import type { DownloadEntry } from "@/stores/downloadsStore";
-import { useNetworkStatus } from "./useNetworkStatus";
+import { useCallback, useMemo, useState } from 'react';
+import type { AppError, Episode, VideoServer } from '@/types';
+import { usePlayerStore } from '@/stores/playerStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useHistoryStore } from '@/stores/historyStore';
+import { useAnimeDetail } from './useAnimeDetail';
+import { usePersistedRange } from './usePersistedRange';
+import { computeEpisodePagination } from './episodePagination';
+import { errorFor, isLoadingFor } from '@/utils/resource';
+import { findHistoryEntry, makeHistoryEntry, addToHistorySafe } from '@/utils/history';
+import { navigateToPlayer } from '@/utils/navigation';
+import type { DownloadEntry } from '@/stores/downloadsStore';
+import { useNetworkStatus } from './useNetworkStatus';
 
 export function useAnimeDetailScreen(slug: string) {
   const { anime, view, isLoading: isAnimeLoading, isRefreshing, error, hasLoaded, refresh } = useAnimeDetail(slug);
@@ -109,7 +109,7 @@ export function useAnimeDetailScreen(slug: string) {
   }, [slug, selectedEpisode, fetchServers]);
 
   const toggleEpisodeOrder = useCallback(() => {
-    void setEpisodeOrder(slug, episodeOrder === "asc" ? "desc" : "asc");
+    void setEpisodeOrder(slug, episodeOrder === 'asc' ? 'desc' : 'asc');
   }, [setEpisodeOrder, slug, episodeOrder]);
 
   const closeModal = useCallback(() => setSelectedEpisode(null), []);
@@ -131,7 +131,7 @@ export function useAnimeDetailScreen(slug: string) {
     retryServers,
     episodeOrder,
     toggleEpisodeOrder,
-    isAscending: episodeOrder === "asc",
+    isAscending: episodeOrder === 'asc',
     activeRangeIdx: rangeIdx,
     setActiveRangeIdx,
     isRestoring,

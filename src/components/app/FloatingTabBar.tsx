@@ -1,23 +1,23 @@
-import { ACCENT_COLOR } from "@/config/theme";
-import Feather from "@expo/vector-icons/Feather";
-import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useUpdateStore } from "@/stores/updateStore";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
+import { ACCENT_COLOR } from '@/config/theme';
+import Feather from '@expo/vector-icons/Feather';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useUpdateStore } from '@/stores/updateStore';
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
 
 type FloatingTabBarProps = BottomTabBarProps;
 
 const ICONS: Record<string, keyof typeof Feather.glyphMap> = {
-  library: "bookmark",
-  search: "compass",
-  settings: "settings",
+  library: 'bookmark',
+  search: 'compass',
+  settings: 'settings',
 };
 
 const LABELS: Record<string, string> = {
-  library: "Biblioteca",
-  search: "Explorar",
-  settings: "Ajustes",
+  library: 'Biblioteca',
+  search: 'Explorar',
+  settings: 'Ajustes',
 };
 
 export function FloatingTabBar({
@@ -34,17 +34,17 @@ export function FloatingTabBar({
   return (
     <View
       style={{
-        position: "absolute",
+        position: 'absolute',
         left: 0,
         right: 0,
-        alignItems: "center",
-        justifyContent: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
         bottom: insets.bottom + 16,
       }}
-      pointerEvents="box-none"
+      pointerEvents='box-none'
     >
       <View
-        className="flex-row items-center justify-center rounded-xl px-4 py-2 gap-4 bg-neutral-900"
+        className='flex-row items-center justify-center rounded-xl px-4 py-2 gap-4 bg-neutral-900'
         style={{ elevation: 8 }}
       >
         {state.routes.map((route, index) => {
@@ -52,7 +52,7 @@ export function FloatingTabBar({
 
           const onPress = () => {
             const event = emitter.emit({
-              type: "tabPress",
+              type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
@@ -65,21 +65,21 @@ export function FloatingTabBar({
           const iconName = ICONS[route.name];
           const color = isFocused
             ? ACCENT_COLOR
-            : "#a3a3a3";
+            : '#a3a3a3';
 
           return (
             <AnimatedPressable
               key={route.key}
               onPress={onPress}
-              className="w-11 h-11 rounded-lg items-center justify-center"
+              className='w-11 h-11 rounded-lg items-center justify-center'
               accessibilityLabel={LABELS[route.name]}
-              accessibilityRole="button"
+              accessibilityRole='button'
             >
-              {route.name === "settings" ? (
-                <View className="relative">
+              {route.name === 'settings' ? (
+                <View className='relative'>
                   <Feather name={iconName} size={20} color={color} />
                   {updateCheckEnabled && updateAvailable != null ? (
-                    <View className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-purple-400" />
+                    <View className='absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-purple-400' />
                   ) : null}
                 </View>
               ) : (

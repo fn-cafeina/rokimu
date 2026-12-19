@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { storage } from "@/utils/storage";
-import { logger } from "@/utils/logger";
+import { useCallback, useEffect, useState } from 'react';
+import { storage } from '@/utils/storage';
+import { logger } from '@/utils/logger';
 
 /** One remembered episode range per anime, pruned at boot like saved detail. */
-const RANGE_KEY_PREFIX = "range_";
+const RANGE_KEY_PREFIX = 'range_';
 
 const rangeKey = (slug: string) => `${RANGE_KEY_PREFIX}${slug}`;
 
@@ -37,7 +37,7 @@ export function usePersistedRange(slug: string | undefined) {
       })
       .catch((error) => {
         if (!active) return;
-        logger.error("detail", "Failed to load persisted range", error);
+        logger.error('detail', 'Failed to load persisted range', error);
         setActiveRangeIdx(0);
         setIsRestoring(false);
       });
@@ -51,7 +51,7 @@ export function usePersistedRange(slug: string | undefined) {
       setActiveRangeIdx(idx);
       if (slug != null) {
         storage.set(rangeKey(slug), idx).catch((error) => {
-          logger.error("detail", "Failed to persist range", error);
+          logger.error('detail', 'Failed to persist range', error);
         });
       }
     },

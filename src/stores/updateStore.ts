@@ -1,36 +1,36 @@
-import Constants from "expo-constants";
-import { create } from "zustand";
-import { storage } from "@/utils/storage";
-import { persistWithRollback } from "@/utils/persist";
-import { logger } from "@/utils/logger";
-import type { UpdateCheckData } from "@/utils/updateCheck";
+import Constants from 'expo-constants';
+import { create } from 'zustand';
+import { storage } from '@/utils/storage';
+import { persistWithRollback } from '@/utils/persist';
+import { logger } from '@/utils/logger';
+import type { UpdateCheckData } from '@/utils/updateCheck';
 import {
   ResourceRunner,
   resourceInitialState,
   type ResourceState,
-} from "@/utils/resource";
+} from '@/utils/resource';
 import {
   downloadApkWithProgress,
   installApk,
   cleanupOldApk,
   openInstallPermissionSettings,
   type DownloadProgress,
-} from "@/services/updater";
-import { createReleaseCheck, RELEASE_CHECK_KEY } from "@/services/releaseCheck";
+} from '@/services/updater';
+import { createReleaseCheck, RELEASE_CHECK_KEY } from '@/services/releaseCheck';
 
-export const UPDATE_CHECK_KEY = "update_check_enabled";
-const INSTALL_PERMISSION_KEY = "install_permission_granted";
+export const UPDATE_CHECK_KEY = 'update_check_enabled';
+const INSTALL_PERMISSION_KEY = 'install_permission_granted';
 
 export const UPDATE_CHECK_RESOURCE_KEY = RELEASE_CHECK_KEY;
 
 type UpdatePhase =
-  | "idle"
-  | "confirm"
-  | "permission"
-  | "downloading"
-  | "installing"
-  | "error"
-  | "ready";
+  | 'idle'
+  | 'confirm'
+  | 'permission'
+  | 'downloading'
+  | 'installing'
+  | 'error'
+  | 'ready';
 
 interface UpdateState {
   updateCheckEnabled: boolean;
@@ -58,7 +58,7 @@ let downloadAbort: AbortController | null = null;
 
 export const useUpdateStore = create<UpdateState>((set, get) => {
   const checkRunner = new ResourceRunner<UpdateCheckData>({
-    tag: "updateCheck",
+    tag: 'updateCheck',
     get: () => get().check,
     set: (check) => set({ check }),
   });
@@ -79,7 +79,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
   check: resourceInitialState<UpdateCheckData>(),
   currentVersion: null,
   lastCheckedAt: null,
-  phase: "idle",
+  phase: 'idle',
   progress: { receivedBytes: 0, totalBytes: null },
   errorMessage: null,
   installPermissionGranted: false,
@@ -102,7 +102,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
     await persistWithRollback(
       () => storage.set(UPDATE_CHECK_KEY, enabled),
       () => set({ updateCheckEnabled: prev }),
-      "update",
+      'update',
     );
   },
 
@@ -111,23 +111,23 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
     const data = get().check.data;
     if (data?.updateAvailable == null) return;
     if (data.apkUrl == null) {
-      set({ phase: "error", errorMessage: "No hay archivo de instalación disponible para esta versión." });
+      set({ phase: 'error', errorMessage: 'No hay archivo de instalación disponible para esta versión.' });
       return;
     }
-    set({ phase: "confirm", errorMessage: null });
+    set({ phase: 'confirm', errorMessage: null });
   },
 
   closeUpdate: () => {
-    if (get().phase === "downloading") {
+    if (get().phase === 'downloading') {
       downloadAbort?.abort();
       downloadAbort = null;
     }
-    set({ phase: "idle", errorMessage: null, resumeAfterPermission: false });
+    set({ phase: 'idle', errorMessage: null, resumeAfterPermission: false });
   },
 
   confirmUpdate: async () => {
     if (!get().installPermissionGranted) {
-      set({ phase: "permission" });
+      set({ phase: 'permission' });
       return;
     }
     await get().beginDownload();
@@ -135,14 +135,14 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
 
   beginDownload: async () => {
     // Re-entrant call (double tap, or AppState resume racing the settings flow)
-    if (get().phase === "downloading") return;
+    if (get().phase === 'downloading') return;
 
     const { apkUrl } = get().check.data ?? { apkUrl: null };
     if (apkUrl == null) return;
 
     downloadAbort = new AbortController();
     set({
-      phase: "downloading",
+      phase: 'downloading',
       progress: { receivedBytes: 0, totalBytes: null },
       errorMessage: null,
     });
@@ -154,11 +154,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
         downloadAbort.signal,
       );
       if (cancelled) {
-        set({ phase: "idle" });
+        set({ phase: 'idle' });
         return;
       }
-      set({ phase: "installing" });
-      let install: "installed" | "cancelled";
+      set({ phase: 'installing' });
+      let install: 'installed' | 'cancelled';
       try {
         install = await installApk(file);
       } catch (installErr) {
@@ -169,24 +169,24 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
         throw installErr;
       }
       // A dismissal is the user's call: keep the grant, don't show an error
-      if (install === "cancelled") {
-        set({ phase: "idle" });
+      if (install === 'cancelled') {
+        set({ phase: 'idle' });
         return;
       }
       set({ installPermissionGranted: true });
       void storage.set(INSTALL_PERMISSION_KEY, true).catch(() => {});
-      set({ phase: "ready" });
+      set({ phase: 'ready' });
     } catch (err) {
-      logger.error("update", "Download/install failed", err);
+      logger.error('update', 'Download/install failed', err);
       const message =
-        err instanceof Error && err.message === "stalled"
-          ? "La descarga se detuvo por conexión lenta. Reintentá cuando tengas mejor señal."
-          : err instanceof Error && err.message === "timeout"
-            ? "La descarga tardó demasiado. Reintentá con mejor conexión."
+        err instanceof Error && err.message === 'stalled'
+          ? 'La descarga se detuvo por conexión lenta. Reintentá cuando tengas mejor señal.'
+          : err instanceof Error && err.message === 'timeout'
+            ? 'La descarga tardó demasiado. Reintentá con mejor conexión.'
             : err instanceof Error
               ? err.message
-              : "No se pudo completar la actualización.";
-      set({ phase: "error", errorMessage: message });
+              : 'No se pudo completar la actualización.';
+      set({ phase: 'error', errorMessage: message });
     } finally {
       downloadAbort = null;
     }
@@ -195,7 +195,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => {
   cancelDownload: () => {
     downloadAbort?.abort();
     downloadAbort = null;
-    set({ phase: "idle" });
+    set({ phase: 'idle' });
   },
   };
 });
@@ -216,10 +216,10 @@ export async function grantInstallPermissionAndDownload(): Promise<void> {
     void storage.set(INSTALL_PERMISSION_KEY, true).catch(() => {});
     await store.beginDownload();
   } catch (err) {
-    logger.error("update", "Permission flow failed", err);
+    logger.error('update', 'Permission flow failed', err);
     useUpdateStore.setState({
-      phase: "error",
-      errorMessage: "No se pudo abrir los ajustes de instalación.",
+      phase: 'error',
+      errorMessage: 'No se pudo abrir los ajustes de instalación.',
     });
   }
 }

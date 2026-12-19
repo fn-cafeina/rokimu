@@ -14,7 +14,7 @@ export default function TabLayout() {
   return (
     <ErrorBoundary>
       <Tabs
-        backBehavior="initialRoute"
+        backBehavior='initialRoute'
         tabBar={TabBar}
         screenOptions={{
           headerShown: false,
@@ -22,9 +22,9 @@ export default function TabLayout() {
       >
         {/* Icons and labels live in FloatingTabBar: the tab bar is custom, so
             title and tabBarIcon here would never be drawn */}
-        <Tabs.Screen name="library" />
-        <Tabs.Screen name="search" />
-        <Tabs.Screen name="settings" />
+        <Tabs.Screen name='library' />
+        <Tabs.Screen name='search' />
+        <Tabs.Screen name='settings' />
       </Tabs>
     </ErrorBoundary>
   );

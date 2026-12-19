@@ -1,9 +1,9 @@
-import { useEffect, useState, type RefObject } from "react";
-import { downloadedForEpisode } from "@/utils/downloadQueue";
-import { readEpisodeRecord } from "@/services/downloadPaths";
-import { fetchSkipTimesCached } from "@/services/aniskip";
-import { useDownloadsStore } from "@/stores/downloadsStore";
-import type { SkipTimes } from "@/types";
+import { useEffect, useState, type RefObject } from 'react';
+import { downloadedForEpisode } from '@/utils/downloadQueue';
+import { readEpisodeRecord } from '@/services/downloadPaths';
+import { fetchSkipTimesCached } from '@/services/aniskip';
+import { useDownloadsStore } from '@/stores/downloadsStore';
+import type { SkipTimes } from '@/types';
 
 interface SkipTimesInput {
   slug: string;
@@ -24,7 +24,7 @@ async function resolveSkipTimes(
   // Skip times come from AniSkip while streaming and from the download's own
   // meta.json when the copy on disk is playing. A failed lookup only means no
   // button, never a playback problem.
-  if (streamUrl.startsWith("file:")) {
+  if (streamUrl.startsWith('file:')) {
     const entry = downloadedForEpisode(useDownloadsStore.getState().entries, slug, streamEpNumber)
       .find((candidate) => candidate.playlistUri === streamUrl);
     return entry != null ? readEpisodeRecord(slug, streamEpNumber, entry.language)?.skip ?? null : null;
@@ -44,7 +44,7 @@ export function useSkipTimes({
   const [skipState, setSkipState] = useState<{ key: string; times: SkipTimes | null } | null>(null);
 
   useEffect(() => {
-    if (streamStatus !== "success" || streamUrl == null || streamEpNumber == null || title === "") return;
+    if (streamStatus !== 'success' || streamUrl == null || streamEpNumber == null || title === '') return;
     const key = `${slug}_${streamEpNumber}`;
     let cancelled = false;
     void resolveSkipTimes(slug, title, streamEpNumber, streamUrl, networkOkRef).then((skip) => {

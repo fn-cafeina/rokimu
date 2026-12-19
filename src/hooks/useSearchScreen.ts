@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { useSearchStore } from "@/stores/searchStore";
-import { errorFor, isPendingFor } from "@/utils/resource";
-import { useDebounce } from "./useDebounce";
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchStore } from '@/stores/searchStore';
+import { errorFor, isPendingFor } from '@/utils/resource';
+import { useDebounce } from './useDebounce';
 
 // The source site rejects queries shorter than 3 characters
 const MIN_SEARCH_LENGTH = 3;
@@ -25,8 +25,8 @@ export function useSearchScreen() {
   const searchAnimes = results.data ?? [];
   // Keyed to the term on screen: a previous term still loading must not spin
   // the refresh control of the query the user is typing now
-  const isLoading = results.status === "loading" && results.key === term.trim();
-  const error = errorFor(results, results.key ?? "");
+  const isLoading = results.status === 'loading' && results.key === term.trim();
+  const error = errorFor(results, results.key ?? '');
   const hasQuery = term.trim().length >= MIN_SEARCH_LENGTH;
   // True from the first keystroke until this term settles: the debounce window
   // is idle state, and rendering it as "no results" flashed an empty state.
@@ -61,7 +61,7 @@ export function useSearchScreen() {
 
   const resetSearch = useCallback(() => {
     cancelSearch();
-    setTerm("");
+    setTerm('');
     resetStoreSearch();
   }, [cancelSearch, resetStoreSearch]);
 

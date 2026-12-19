@@ -1,8 +1,8 @@
-import type { AppError } from "@/types";
-import { isCancelled, toAppError } from "./errors";
-import { logger } from "./logger";
+import type { AppError } from '@/types';
+import { isCancelled, toAppError } from './errors';
+import { logger } from './logger';
 
-type ResourceStatus = "idle" | "loading" | "success" | "error";
+type ResourceStatus = 'idle' | 'loading' | 'success' | 'error';
 
 /**
  * One state machine per loaded resource. `key` scopes every field to the
@@ -22,10 +22,10 @@ export interface ResourceState<T> {
   requestId: number;
 }
 
-export type ResourceView = "skeleton" | "content" | "error";
+export type ResourceView = 'skeleton' | 'content' | 'error';
 
 export function resourceInitialState<T>(): ResourceState<T> {
-  return { status: "idle", key: null, dataKey: null, data: null, error: null, requestId: 0 };
+  return { status: 'idle', key: null, dataKey: null, data: null, error: null, requestId: 0 };
 }
 
 /**
@@ -34,32 +34,32 @@ export function resourceInitialState<T>(): ResourceState<T> {
  * when it belongs to `key`; everything else is the skeleton.
  */
 export function deriveView<T>(state: ResourceState<T>, key: string): ResourceView {
-  if (state.data != null && state.dataKey === key) return "content";
-  if (state.status === "error" && state.key === key) return "error";
-  return "skeleton";
+  if (state.data != null && state.dataKey === key) return 'content';
+  if (state.status === 'error' && state.key === key) return 'error';
+  return 'skeleton';
 }
 
 /** True while `key` has no settled payload yet and has not failed: covers the
  * debounce window before a request even starts, not only status "loading". */
 export function isPendingFor<T>(state: ResourceState<T>, key: string): boolean {
   if (state.data != null && state.dataKey === key) return false;
-  return !(state.status === "error" && state.key === key);
+  return !(state.status === 'error' && state.key === key);
 }
 
 export function isLoadingFor<T>(state: ResourceState<T>, key: string): boolean {
-  return state.status === "loading" && state.key === key;
+  return state.status === 'loading' && state.key === key;
 }
 
 export function errorFor<T>(state: ResourceState<T>, key: string): AppError | null {
   // Mirrors deriveView: content shields a failed refresh from rendering
   if (state.data != null && state.dataKey === key) return null;
-  return state.status === "error" && state.key === key ? state.error : null;
+  return state.status === 'error' && state.key === key ? state.error : null;
 }
 
 export type LoadOutcome<T> =
-  | { status: "success"; data: T }
-  | { status: "cancelled" }
-  | { status: "error"; error: AppError; cause: unknown };
+  | { status: 'success'; data: T }
+  | { status: 'cancelled' }
+  | { status: 'error'; error: AppError; cause: unknown };
 
 interface RunnerOptions<T> {
   tag: string;
@@ -86,34 +86,34 @@ export class ResourceRunner<T> {
     const requestId = ++this.seq;
 
     const previous = this.options.get();
-    this.options.set({ ...previous, status: "loading", key, error: null, requestId });
+    this.options.set({ ...previous, status: 'loading', key, error: null, requestId });
     logger.debug(this.options.tag, `Loading "${key}" (#${requestId})`);
 
     try {
       const data = await fetcher(controller.signal);
       if (requestId !== this.seq) {
         logger.debug(this.options.tag, `Superseded "${key}" (#${requestId}), discarding result`);
-        return { status: "cancelled" };
+        return { status: 'cancelled' };
       }
-      this.options.set({ status: "success", key, dataKey: key, data, error: null, requestId });
+      this.options.set({ status: 'success', key, dataKey: key, data, error: null, requestId });
       logger.debug(this.options.tag, `Loaded "${key}" (#${requestId})`);
-      return { status: "success", data };
+      return { status: 'success', data };
     } catch (cause) {
       if (requestId !== this.seq) {
         logger.debug(this.options.tag, `Superseded "${key}" (#${requestId}), discarding throw`);
-        return { status: "cancelled" };
+        return { status: 'cancelled' };
       }
       if (isCancelled(cause)) {
         const current = this.options.get();
-        this.options.set({ ...current, status: current.data != null ? "success" : "idle", error: null });
+        this.options.set({ ...current, status: current.data != null ? 'success' : 'idle', error: null });
         logger.debug(this.options.tag, `Cancelled "${key}" (#${requestId})`);
-        return { status: "cancelled" };
+        return { status: 'cancelled' };
       }
       const error = toAppError(cause);
       logger.warn(this.options.tag, `Load failed for "${key}" (#${requestId}): ${error.type}`, cause);
       const current = this.options.get();
-      this.options.set({ ...current, status: "error", key, error, requestId });
-      return { status: "error", error, cause };
+      this.options.set({ ...current, status: 'error', key, error, requestId });
+      return { status: 'error', error, cause };
     }
   }
 
@@ -123,8 +123,8 @@ export class ResourceRunner<T> {
     this.controller?.abort();
     this.controller = null;
     const current = this.options.get();
-    if (current.status === "loading") {
-      this.options.set({ ...current, status: current.data != null ? "success" : "idle", error: null });
+    if (current.status === 'loading') {
+      this.options.set({ ...current, status: current.data != null ? 'success' : 'idle', error: null });
     }
   }
 
@@ -134,8 +134,8 @@ export class ResourceRunner<T> {
    */
   fail(key: string, error: AppError): void {
     const current = this.options.get();
-    if (current.status === "loading") return;
-    this.options.set({ ...current, status: "error", key, error, requestId: this.seq });
+    if (current.status === 'loading') return;
+    this.options.set({ ...current, status: 'error', key, error, requestId: this.seq });
   }
 
   /** Drops all state, including data and any error */

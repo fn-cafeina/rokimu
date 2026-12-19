@@ -1,12 +1,12 @@
-import { useEffect, useRef, type RefObject } from "react";
-import type { VideoPlayer } from "expo-video";
-import { WATCHED_THRESHOLD } from "@/hooks/episodeProgress";
-import { useHistoryStore } from "@/stores/historyStore";
-import { findHistoryEntry } from "@/utils/history";
-import { useDownloadsStore } from "@/stores/downloadsStore";
-import { usePlayerStore } from "@/stores/playerStore";
-import type { ResourceState } from "@/utils/resource";
-import type { StreamUrlResult } from "@/types";
+import { useEffect, useRef, type RefObject } from 'react';
+import type { VideoPlayer } from 'expo-video';
+import { WATCHED_THRESHOLD } from '@/hooks/episodeProgress';
+import { useHistoryStore } from '@/stores/historyStore';
+import { findHistoryEntry } from '@/utils/history';
+import { useDownloadsStore } from '@/stores/downloadsStore';
+import { usePlayerStore } from '@/stores/playerStore';
+import type { ResourceState } from '@/utils/resource';
+import type { StreamUrlResult } from '@/types';
 
 export interface StreamPlaybackInput {
   player: VideoPlayer;
@@ -31,13 +31,13 @@ function reportVideoFailure(streamUrl: string | null, message: string | undefine
   // A local copy that fails the video layer is dead on disk: deleting it
   // keeps the retry from replaying the same broken file and lets it fall
   // through to the network
-  if (streamUrl != null && streamUrl.startsWith("file://")) {
+  if (streamUrl != null && streamUrl.startsWith('file://')) {
     const broken = Object.entries(useDownloadsStore.getState().entries).find(
       ([, entry]) => entry.playlistUri === streamUrl,
     );
     if (broken != null) void useDownloadsStore.getState().remove(broken[0]);
   }
-  usePlayerStore.getState().failStream({ type: "VIDEO_ERROR", message: message ?? "Video player error" });
+  usePlayerStore.getState().failStream({ type: 'VIDEO_ERROR', message: message ?? 'Video player error' });
 }
 
 /**
@@ -53,13 +53,13 @@ function attachStatusHandler(
   streamUrl: string | null,
   errorReloadRef: RefObject<string | null>,
 ): () => void {
-  const sub = player.addListener("statusChange", ({ status, error }) => {
-    if (status !== "error") return;
+  const sub = player.addListener('statusChange', ({ status, error }) => {
+    if (status !== 'error') return;
     const data = stream.data;
     if (streamUrl != null && data != null && errorReloadRef.current !== streamUrl) {
       errorReloadRef.current = streamUrl;
       void player
-        .replaceAsync({ uri: streamUrl, headers: data.headers ?? undefined, contentType: data.contentType ?? "auto" })
+        .replaceAsync({ uri: streamUrl, headers: data.headers ?? undefined, contentType: data.contentType ?? 'auto' })
         .then(() => player.play())
         .catch(() => reportVideoFailure(streamUrl, error?.message));
       return;
@@ -77,16 +77,16 @@ export function useStreamPlayback({
   slug,
   networkOkRef,
 }: StreamPlaybackInput): void {
-  const lastSeekKey = useRef("");
+  const lastSeekKey = useRef('');
   const loadedUrlRef = useRef<string | null>(null);
   const errorReloadRef = useRef<string | null>(null);
   const streamHeaders = stream.data?.headers ?? null;
-  const streamContentType = stream.data?.contentType ?? "auto";
+  const streamContentType = stream.data?.contentType ?? 'auto';
 
   useEffect(() => {
     // A payload carrying a failed status belongs to the previous episode: loading
     // it would play the wrong media behind the error screen
-    if (streamUrl == null || streamEpNumber == null || stream.status !== "success") return;
+    if (streamUrl == null || streamEpNumber == null || stream.status !== 'success') return;
     let cancelled = false;
     const run = async () => {
       // streamEpNumber settles with (or before) the stream, so the loaded media
@@ -112,7 +112,7 @@ export function useStreamPlayback({
   // attempt to reload: skipping the replace would leave ExoPlayer on a
   // terminal error state that play() cannot recover from
   useEffect(() => {
-    if (stream.status !== "error") return;
+    if (stream.status !== 'error') return;
     player.pause();
     loadedUrlRef.current = null;
   }, [stream.status, player]);

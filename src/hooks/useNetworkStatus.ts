@@ -1,6 +1,6 @@
-import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
-import { useSyncExternalStore } from "react";
-import { logger } from "@/utils/logger";
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import { useSyncExternalStore } from 'react';
+import { logger } from '@/utils/logger';
 
 interface NetworkStatus {
   /** null until the platform answers for the first time */
@@ -30,7 +30,7 @@ function ensureStarted(): void {
   NetInfo.fetch()
     .then(applyNetworkState)
     .catch((error) => {
-      logger.error("network", "Failed to fetch network status", error);
+      logger.error('network', 'Failed to fetch network status', error);
       notify(false);
     });
 }

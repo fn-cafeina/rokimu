@@ -1,20 +1,20 @@
-import Feather from "@expo/vector-icons/Feather";
-import React, { useMemo } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { AppError, Episode, EpisodeSheetRow, VideoServer } from "@/types";
+import Feather from '@expo/vector-icons/Feather';
+import React, { useMemo } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { AppError, Episode, EpisodeSheetRow, VideoServer } from '@/types';
 import {
   downloadKey,
   useDownloadsStore,
   type DownloadEntry,
-} from "@/stores/downloadsStore";
-import { entriesForEpisode } from "@/utils/downloadQueue";
-import { useSettingsStore } from "@/stores/settingsStore";
-import { orderServers } from "@/utils/serverOrder";
-import Animated, { FadeIn } from "react-native-reanimated";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { ACCENT_COLOR } from "@/config/theme";
+} from '@/stores/downloadsStore';
+import { entriesForEpisode } from '@/utils/downloadQueue';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { orderServers } from '@/utils/serverOrder';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { ACCENT_COLOR } from '@/config/theme';
 
 interface AnimeEpisodeModalProps {
   visible: boolean;
@@ -30,16 +30,16 @@ interface AnimeEpisodeModalProps {
   onRetry?: () => void;
 }
 
-const ACTION_LABEL: Record<EpisodeSheetRow["icon"], (language: string) => string> = {
+const ACTION_LABEL: Record<EpisodeSheetRow['icon'], (language: string) => string> = {
   download: (language) => `Descargar en ${language}`,
   trash: (language) => `Eliminar descarga en ${language}`,
   stop: (language) => `Detener descarga en ${language}`,
 };
 
-const ACTION_ICON: Record<EpisodeSheetRow["icon"], React.ComponentProps<typeof Feather>["name"]> = {
-  download: "download",
-  trash: "trash-2",
-  stop: "square",
+const ACTION_ICON: Record<EpisodeSheetRow['icon'], React.ComponentProps<typeof Feather>['name']> = {
+  download: 'download',
+  trash: 'trash-2',
+  stop: 'square',
 };
 
 export const AnimeEpisodeModal = ({
@@ -50,42 +50,42 @@ export const AnimeEpisodeModal = ({
   if (!visible) return null;
 
   return (
-    <View className="absolute inset-0 bg-black/80 justify-end">
-      <Pressable className="absolute inset-0" onPress={onClose} />
+    <View className='absolute inset-0 bg-black/80 justify-end'>
+      <Pressable className='absolute inset-0' onPress={onClose} />
 
       <View
-        className="bg-neutral-900 rounded-t-xl px-5 pt-5"
+        className='bg-neutral-900 rounded-t-xl px-5 pt-5'
         style={{ paddingBottom: insets.bottom + 16 }}
       >
 
-        <View className="flex-row justify-between items-center mb-2">
-          <Text className="text-white text-xl font-bold">{title}</Text>
-          <Feather name="x" size={20} color="#a3a3a3" onPress={onClose} />
+        <View className='flex-row justify-between items-center mb-2'>
+          <Text className='text-white text-xl font-bold'>{title}</Text>
+          <Feather name='x' size={20} color='#a3a3a3' onPress={onClose} />
         </View>
 
-        <Text className="text-neutral-400 text-xs mb-2">
+        <Text className='text-neutral-400 text-xs mb-2'>
           Selecciona un idioma
         </Text>
 
-        <View className="gap-2">
+        <View className='gap-2'>
           {rows.map((row, index) => (
             <Animated.View key={row.key} entering={FadeIn.delay(index * 50).duration(200)}>
               <AnimatedPressable
                 accessibilityLabel={`Reproducir en ${row.language}`}
-                className="flex-row items-center bg-black p-4 rounded-xl"
+                className='flex-row items-center bg-black p-4 rounded-xl'
                 onPress={row.onSelect}
               >
-                <Text className="text-white font-bold flex-1">{row.language}</Text>
-                <Text className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                <Text className='text-white font-bold flex-1'>{row.language}</Text>
+                <Text className='text-[10px] font-semibold uppercase tracking-wider text-neutral-500'>
                   {row.hint}
                 </Text>
                 <AnimatedPressable
                   accessibilityLabel={ACTION_LABEL[row.icon](row.language)}
-                  className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-white/5"
+                  className='ml-3 h-8 w-8 items-center justify-center rounded-full bg-white/5'
                   hitSlop={8}
                   onPress={row.onAction}
                 >
-                  <Feather name={ACTION_ICON[row.icon]} size={14} color="#a3a3a3" />
+                  <Feather name={ACTION_ICON[row.icon]} size={14} color='#a3a3a3' />
                 </AnimatedPressable>
               </AnimatedPressable>
             </Animated.View>
@@ -94,39 +94,39 @@ export const AnimeEpisodeModal = ({
               never empty out, and the pending server rows would just be
               missing with no signal that they are on their way */}
           {showSkeletons ? (
-            <View className="gap-2">
+            <View className='gap-2'>
               {Array.from({ length: 2 }).map((_, i) => (
-                <View key={`skel-${i}`} className="flex-row items-center bg-black p-4 rounded-xl">
+                <View key={`skel-${i}`} className='flex-row items-center bg-black p-4 rounded-xl'>
                   {/* h-8 matches the real row's action button box so the sheet
                       keeps its height when the languages arrive */}
-                  <View className="h-8 justify-center">
+                  <View className='h-8 justify-center'>
                     <Skeleton width={120} height={16} borderRadius={4} />
                   </View>
                 </View>
               ))}
             </View>
           ) : error != null ? (
-            <View className="h-48 justify-center items-center gap-3">
-              <Feather name="alert-circle" size={32} color="#404040" />
-              <Text className="text-neutral-400 text-xs text-center px-6">
+            <View className='h-48 justify-center items-center gap-3'>
+              <Feather name='alert-circle' size={32} color='#404040' />
+              <Text className='text-neutral-400 text-xs text-center px-6'>
                 No se pudieron cargar los servidores
               </Text>
               {onRetry != null && (
                 <AnimatedPressable
-                  className="flex-row items-center px-5 py-2.5 rounded-xl bg-accent/15"
+                  className='flex-row items-center px-5 py-2.5 rounded-xl bg-accent/15'
                   onPress={onRetry}
                 >
-                  <Feather name="refresh-cw" size={14} color={ACCENT_COLOR} />
-                  <Text className="ml-2 text-xs font-semibold tracking-wide text-accent">Reintentar</Text>
+                  <Feather name='refresh-cw' size={14} color={ACCENT_COLOR} />
+                  <Text className='ml-2 text-xs font-semibold tracking-wide text-accent'>Reintentar</Text>
                 </AnimatedPressable>
               )}
             </View>
           ) : rows.length === 0 ? (
-            <View className="h-48 justify-center items-center px-6">
-              <Text className="text-neutral-400 text-xs text-center">
+            <View className='h-48 justify-center items-center px-6'>
+              <Text className='text-neutral-400 text-xs text-center'>
                 {isOffline
-                  ? "Sin conexión. Conectate para ver los servidores."
-                  : "No hay servidor disponible"}
+                  ? 'Sin conexión. Conectate para ver los servidores.'
+                  : 'No hay servidor disponible'}
               </Text>
             </View>
           ) : null}
@@ -136,7 +136,7 @@ export const AnimeEpisodeModal = ({
   );
 };
 
-AnimeEpisodeModal.displayName = "AnimeEpisodeModal";
+AnimeEpisodeModal.displayName = 'AnimeEpisodeModal';
 
 interface EpisodeSheetModalProps {
   slug: string;
@@ -182,13 +182,13 @@ function downloadInputFor(ctx: RowContext, language: string | null) {
 
 function entryToRow(entry: DownloadEntry, ctx: RowContext): EpisodeSheetRow | null {
   const { episode, slug } = ctx;
-  const language = entry.language ?? "Descargado";
-  if (entry.status === "done" && entry.playlistUri != null) {
+  const language = entry.language ?? 'Descargado';
+  if (entry.status === 'done' && entry.playlistUri != null) {
     return {
       key: `saved-${language}`,
       language,
-      hint: "Descargado",
-      icon: "trash",
+      hint: 'Descargado',
+      icon: 'trash',
       onSelect: () => {
         ctx.onPlaySaved(episode, entry);
         ctx.onClose();
@@ -198,36 +198,36 @@ function entryToRow(entry: DownloadEntry, ctx: RowContext): EpisodeSheetRow | nu
           `Eliminar ${language}`,
           `Se borrará la descarga del episodio ${episode.number}.`,
           [
-            { text: "Cancelar", style: "cancel" },
+            { text: 'Cancelar', style: 'cancel' },
             {
-              text: "Eliminar",
-              style: "destructive",
+              text: 'Eliminar',
+              style: 'destructive',
               onPress: () => void ctx.remove(downloadKey(slug, episode.number, entry.language)),
             },
           ],
         ),
     };
   }
-  if (entry.status === "downloading" || entry.status === "queued") {
+  if (entry.status === 'downloading' || entry.status === 'queued') {
     const percent =
       entry.segmentsTotal > 0
         ? `${Math.round((entry.segmentsDone / entry.segmentsTotal) * 100)}%`
-        : "0%";
+        : '0%';
     return {
       key: `pending-${language}`,
       language,
-      hint: entry.status === "queued" ? "En cola" : percent,
-      icon: "stop",
+      hint: entry.status === 'queued' ? 'En cola' : percent,
+      icon: 'stop',
       onSelect: () => undefined,
       onAction: () => ctx.cancel(downloadKey(slug, episode.number, entry.language)),
     };
   }
-  if (entry.status === "error") {
+  if (entry.status === 'error') {
     return {
       key: `error-${language}`,
       language,
-      hint: "Error",
-      icon: "download",
+      hint: 'Error',
+      icon: 'download',
       onSelect: () => undefined,
       onAction: () => ctx.enqueue(downloadInputFor(ctx, entry.language)),
     };
@@ -247,14 +247,14 @@ function serverRows(
   const out: EpisodeSheetRow[] = [];
   const listed = new Set<string>();
   for (const server of orderServers(servers, preferredServer)) {
-    const language = server.language ?? "Desconocido";
+    const language = server.language ?? 'Desconocido';
     if (claimed.has(language) || listed.has(language)) continue;
     listed.add(language);
     out.push({
       key: `server-${server.id}`,
       language,
-      hint: "Sin descargar",
-      icon: "download",
+      hint: 'Sin descargar',
+      icon: 'download',
       onSelect: () => {
         ctx.onPlayServer(server, ctx.episode);
         ctx.onClose();
@@ -305,7 +305,7 @@ export const EpisodeSheetModal = ({
     <AnimeEpisodeModal
       visible={episode != null}
       onClose={onClose}
-      title={`Episodio ${episode?.number ?? ""}`}
+      title={`Episodio ${episode?.number ?? ''}`}
       rows={rows}
       showSkeletons={isLoading ? servers.length === 0 : false}
       error={error}
@@ -315,4 +315,4 @@ export const EpisodeSheetModal = ({
   );
 };
 
-EpisodeSheetModal.displayName = "EpisodeSheetModal";
+EpisodeSheetModal.displayName = 'EpisodeSheetModal';

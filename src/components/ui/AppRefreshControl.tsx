@@ -1,5 +1,5 @@
-import { ACCENT_COLOR } from "@/config/theme";
-import { RefreshControl } from "react-native";
+import { ACCENT_COLOR } from '@/config/theme';
+import { RefreshControl } from 'react-native';
 
 // The default RefreshControl ignores the theme: white circle, dark arrow.
 // Android-only app, so iOS tintColor is not needed.
@@ -9,7 +9,7 @@ export function AppRefreshControl(props: React.ComponentProps<typeof RefreshCont
   return (
     <RefreshControl
       colors={[ACCENT_COLOR]}
-      progressBackgroundColor="#171717"
+      progressBackgroundColor='#171717'
       {...props}
     />
   );

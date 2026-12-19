@@ -1,16 +1,16 @@
-import { ACCENT_COLOR } from "@/config/theme";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
-import { useAutoHide } from "@/hooks/useAutoHide";
-import Feather from "@expo/vector-icons/Feather";
-import type { SkipInterval, SkipTimes } from "@/types";
-import type { VideoPlayer } from "expo-video";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, Text, View } from "react-native";
-import { NextEpisodeCountdown } from "./NextEpisodeCountdown";
-import { PlayerTopBar } from "./PlayerTopBar";
-import { SeekBar } from "./SeekBar";
-import { TransportRow } from "./TransportRow";
-import { usePlayState } from "./usePlayState";
+import { ACCENT_COLOR } from '@/config/theme';
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
+import { useAutoHide } from '@/hooks/useAutoHide';
+import Feather from '@expo/vector-icons/Feather';
+import type { SkipInterval, SkipTimes } from '@/types';
+import type { VideoPlayer } from 'expo-video';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Animated, Pressable, Text, View } from 'react-native';
+import { NextEpisodeCountdown } from './NextEpisodeCountdown';
+import { PlayerTopBar } from './PlayerTopBar';
+import { SeekBar } from './SeekBar';
+import { TransportRow } from './TransportRow';
+import { usePlayState } from './usePlayState';
 
 interface PlayerControlsProps {
   player: VideoPlayer;
@@ -49,8 +49,8 @@ function findActiveSkip(
     if (currentTime < interval.start - 5 || currentTime >= interval.end) return null;
     return { label, end: interval.end };
   };
-  return (skipTimes.op != null ? inWindow(skipTimes.op, "Saltar opening") : null)
-    ?? (skipTimes.ed != null ? inWindow(skipTimes.ed, "Saltar ending") : null);
+  return (skipTimes.op != null ? inWindow(skipTimes.op, 'Saltar opening') : null)
+    ?? (skipTimes.ed != null ? inWindow(skipTimes.ed, 'Saltar ending') : null);
 }
 
 export function PlayerControls({
@@ -77,8 +77,8 @@ export function PlayerControls({
   // A used interval is recorded and never offered again for the episode: after
   // the seek the 0.5s time update would otherwise leave the button up for one
   // more tick, inviting a second tap back to the same point.
-  const [skipped, setSkipped] = useState<{ key: string; ends: number[] }>({ key: "", ends: [] });
-  const skipKey = skipTimes != null ? `${skipTimes.op?.start ?? -1}_${skipTimes.ed?.start ?? -1}` : "";
+  const [skipped, setSkipped] = useState<{ key: string; ends: number[] }>({ key: '', ends: [] });
+  const skipKey = skipTimes != null ? `${skipTimes.op?.start ?? -1}_${skipTimes.ed?.start ?? -1}` : '';
   const skippedEnds = useMemo(() => (skipped.key === skipKey ? skipped.ends : []), [skipped, skipKey]);
   const activeSkip = useMemo(
     () => findActiveSkip(skipTimes, skippedEnds, currentTime, duration),
@@ -119,34 +119,34 @@ export function PlayerControls({
   }, [activeSkip, player, restartTimer, skipKey, skippedEnds]);
 
   const showCountdown = nextEpisodeCountdown !== null;
-  const interactive = visible ? "box-none" : "none";
+  const interactive = visible ? 'box-none' : 'none';
 
   return (
-    <View className="absolute inset-0" style={{ elevation: 10 }}>
-      <Pressable className="absolute inset-0" onPress={toggle} />
+    <View className='absolute inset-0' style={{ elevation: 10 }}>
+      <Pressable className='absolute inset-0' onPress={toggle} />
 
       {!showCountdown ? (
         <>
           {activeSkip != null ? (
             <AnimatedPressable
               onPress={skipNow}
-              className="absolute flex-row items-center gap-1.5 rounded-lg border border-neutral-700/80 px-3.5 py-2"
-              style={{ right: 16, top: insetTop + 6, zIndex: 6, backgroundColor: "rgba(23,23,23,0.85)" }}
+              className='absolute flex-row items-center gap-1.5 rounded-lg border border-neutral-700/80 px-3.5 py-2'
+              style={{ right: 16, top: insetTop + 6, zIndex: 6, backgroundColor: 'rgba(23,23,23,0.85)' }}
             >
-              <Feather name="skip-forward" size={13} color={ACCENT_COLOR} />
-              <Text className="text-sm font-medium" style={{ color: ACCENT_COLOR }}>{activeSkip.label}</Text>
+              <Feather name='skip-forward' size={13} color={ACCENT_COLOR} />
+              <Text className='text-sm font-medium' style={{ color: ACCENT_COLOR }}>{activeSkip.label}</Text>
             </AnimatedPressable>
           ) : null}
 
           <Animated.View
-            className="absolute inset-0"
+            className='absolute inset-0'
             pointerEvents={interactive}
             style={{ opacity: fadeAnim }}
           >
-            <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)", zIndex: 1, elevation: 1 }} pointerEvents="none" />
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1, elevation: 1 }} pointerEvents='none' />
 
-            <View className="absolute inset-0" pointerEvents="box-none" style={{ zIndex: 2 }}>
-              <View className="flex-1">
+            <View className='absolute inset-0' pointerEvents='box-none' style={{ zIndex: 2 }}>
+              <View className='flex-1'>
                 <PlayerTopBar
                   animeTitle={animeTitle}
                   episodeNumber={episodeNumber}
@@ -169,7 +169,7 @@ export function PlayerControls({
           </Animated.View>
 
           <Animated.View
-            className="absolute bottom-0 left-0 right-0"
+            className='absolute bottom-0 left-0 right-0'
             style={{ opacity: fadeAnim, zIndex: 3 }}
             pointerEvents={interactive}
           >

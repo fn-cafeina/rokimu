@@ -1,5 +1,5 @@
-import { gcm } from "@noble/ciphers/aes.js";
-import { bytesToUtf8 } from "@noble/ciphers/utils.js";
+import { gcm } from '@noble/ciphers/aes.js';
+import { bytesToUtf8 } from '@noble/ciphers/utils.js';
 
 export interface PlaybackData {
   algorithm: string;
@@ -31,7 +31,7 @@ export function selectKeyParts(data: PlaybackData): string[] {
 }
 
 function b64url(input: string): Uint8Array {
-  const binaryStr = atob(input.replace(/-/g, "+").replace(/_/g, "/"));
+  const binaryStr = atob(input.replace(/-/g, '+').replace(/_/g, '/'));
   const bytes = new Uint8Array(binaryStr.length);
   for (let i = 0; i < binaryStr.length; i++) {
     bytes[i] = binaryStr.charCodeAt(i);
@@ -166,7 +166,7 @@ export async function powSolve(
   deadlineMs = 45_000,
   signal?: AbortSignal,
 ): Promise<string | null> {
-  if (difficulty <= 0) return "0";
+  if (difficulty <= 0) return '0';
   if (signal?.aborted) return null;
   const buf = new Uint8Array(POW_BUF_SIZE);
   const nonceLen = Math.min(nonce.length, POW_BUF_SIZE - 12);

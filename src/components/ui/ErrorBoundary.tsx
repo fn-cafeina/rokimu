@@ -1,9 +1,9 @@
-import { MUTED_ICON } from "@/config/theme";
-import Feather from "@expo/vector-icons/Feather";
-import React, { type ErrorInfo, type ReactNode, Component } from "react";
-import { Text, View } from "react-native";
-import { AnimatedPressable } from "@/components/ui/AnimatedPressable";
-import { logger } from "@/utils/logger";
+import { MUTED_ICON } from '@/config/theme';
+import Feather from '@expo/vector-icons/Feather';
+import React, { type ErrorInfo, type ReactNode, Component } from 'react';
+import { Text, View } from 'react-native';
+import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
+import { logger } from '@/utils/logger';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    logger.error("errorBoundary", `Component error: ${error.message}`, error);
+    logger.error('errorBoundary', `Component error: ${error.message}`, error);
 
     if (this.props.onError) {
       this.props.onError(error, errorInfo);
@@ -48,17 +48,17 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
       }
 
       return (
-        <View className="flex-1 items-center justify-center bg-black px-5">
-          <Feather name="alert-circle" size={48} color={MUTED_ICON} />
-          <Text className="mt-2 text-lg font-bold text-white">Algo salió mal</Text>
-          <Text className="text-neutral-500">
-            {this.state.error?.message ?? "Error inesperado"}
+        <View className='flex-1 items-center justify-center bg-black px-5'>
+          <Feather name='alert-circle' size={48} color={MUTED_ICON} />
+          <Text className='mt-2 text-lg font-bold text-white'>Algo salió mal</Text>
+          <Text className='text-neutral-500'>
+            {this.state.error?.message ?? 'Error inesperado'}
           </Text>
           <AnimatedPressable
-            className="flex-row items-center mt-4 bg-accent/15 px-6 py-3 rounded-xl"
+            className='flex-row items-center mt-4 bg-accent/15 px-6 py-3 rounded-xl'
             onPress={this.handleRetry}
           >
-            <Text className="font-semibold text-accent">Reintentar</Text>
+            <Text className='font-semibold text-accent'>Reintentar</Text>
           </AnimatedPressable>
         </View>
       );

@@ -1,4 +1,4 @@
-import type { Anime } from "@/types";
+import type { Anime } from '@/types';
 
 /**
  * Browse pages shift between requests: a series published today pushes the

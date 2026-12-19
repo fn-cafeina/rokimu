@@ -7,7 +7,7 @@
  * one splices unrelated bytes together and the episode plays garbage past the
  * seam while the app reports it as complete.
  */
-export const FORMAT_VERSION = "aes-key-v1";
+export const FORMAT_VERSION = 'aes-key-v1';
 
 export function markerFor(server: { id: string }): string {
   return `${FORMAT_VERSION}:${server.id}`;

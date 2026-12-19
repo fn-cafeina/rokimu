@@ -1,4 +1,4 @@
-import { SourceError } from "./errors";
+import { SourceError } from './errors';
 
 /**
  * Runs one request under a deadline. A timeout and the caller walking away are
@@ -10,18 +10,18 @@ export async function withTimeout<T>(
   signal: AbortSignal | undefined,
   ms: number,
   fn: (signal: AbortSignal) => Promise<T>,
-  timeoutMessage = "Request timed out",
+  timeoutMessage = 'Request timed out',
 ): Promise<T> {
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   // Already cancelled: never start the request, and never wait on a signal
   // whose abort event has already fired
   if (signal?.aborted) {
-    const cancelled = new Error("Request cancelled");
-    cancelled.name = "AbortError";
+    const cancelled = new Error('Request cancelled');
+    cancelled.name = 'AbortError';
     throw cancelled;
   }
-  signal?.addEventListener("abort", onAbort, { once: true });
+  signal?.addEventListener('abort', onAbort, { once: true });
 
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -34,11 +34,11 @@ export async function withTimeout<T>(
   } catch (error) {
     // Our own deadline, not the caller's: the caller signal stays untouched
     if (timedOut && signal?.aborted !== true) {
-      throw new SourceError(timeoutMessage, "TIMEOUT");
+      throw new SourceError(timeoutMessage, 'TIMEOUT');
     }
     throw error;
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener("abort", onAbort);
+    signal?.removeEventListener('abort', onAbort);
   }
 }

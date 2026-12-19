@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useDetailsStore } from "@/stores/detailsStore";
-import { deriveView, errorFor, isLoadingFor, type ResourceView } from "@/utils/resource";
-import { useAnimeSnapshot } from "./useAnimeSnapshot";
+import { useEffect, useRef, useState } from 'react';
+import { useDetailsStore } from '@/stores/detailsStore';
+import { deriveView, errorFor, isLoadingFor, type ResourceView } from '@/utils/resource';
+import { useAnimeSnapshot } from './useAnimeSnapshot';
 
 export function useAnimeDetail(slug: string) {
   const resource = useDetailsStore((s) => s.resource);
@@ -17,7 +17,7 @@ export function useAnimeDetail(slug: string) {
   // A saved copy is content: offline it keeps the episode list on screen while
   // the refresh fails behind it
   const anime = live ?? snapshot;
-  const view: ResourceView = anime != null ? "content" : deriveView(resource, slug);
+  const view: ResourceView = anime != null ? 'content' : deriveView(resource, slug);
 
   useEffect(() => {
     if (attemptedSlugRef.current === slug) return;

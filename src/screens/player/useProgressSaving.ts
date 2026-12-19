@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
-import type { VideoPlayer } from "expo-video";
-import { WATCHED_THRESHOLD } from "@/hooks/episodeProgress";
-import { useHistoryStore } from "@/stores/historyStore";
-import type { ResourceState } from "@/utils/resource";
-import type { StreamUrlResult } from "@/types";
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import type { VideoPlayer } from 'expo-video';
+import { WATCHED_THRESHOLD } from '@/hooks/episodeProgress';
+import { useHistoryStore } from '@/stores/historyStore';
+import type { ResourceState } from '@/utils/resource';
+import type { StreamUrlResult } from '@/types';
 
 interface ProgressSavingInput {
   player: VideoPlayer;
@@ -12,7 +12,7 @@ interface ProgressSavingInput {
   image: string;
   currentEpNumber: string;
   streamUrl: string | null;
-  streamStatus: ResourceState<StreamUrlResult>["status"];
+  streamStatus: ResourceState<StreamUrlResult>['status'];
   saveProgressRef: RefObject<() => void>;
 }
 
@@ -51,7 +51,7 @@ export function useProgressSaving({
   useEffect(() => {
     // Sampling a payload that no longer owns the screen would save the previous
     // episode's position under the new episode's number
-    if (streamUrl == null || streamStatus !== "success") return;
+    if (streamUrl == null || streamStatus !== 'success') return;
     const interval = setInterval(saveProgress, 30000);
     return () => { clearInterval(interval); };
   }, [streamUrl, streamStatus, saveProgress]);

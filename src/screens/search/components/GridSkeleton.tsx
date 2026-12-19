@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useWindowDimensions, View } from "react-native";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { calcCardWidth, CARD_WIDTH_CONFIG } from "@/utils/layout";
+import { useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { calcCardWidth, CARD_WIDTH_CONFIG } from '@/utils/layout';
 
 const ROW_GAP = 12;
 const CONTENT_TOP = 4;
@@ -28,16 +28,16 @@ export function GridSkeleton({ rows }: GridSkeletonProps) {
   return (
     // pt-1 mirrors the grid's contentContainer paddingTop so the first row
     // lands where the real cards do
-    <View className="flex-1 gap-3 pt-1" onLayout={(e) => { setHeight(e.nativeEvent.layout.height); }}>
+    <View className='flex-1 gap-3 pt-1' onLayout={(e) => { setHeight(e.nativeEvent.layout.height); }}>
       {Array.from({ length: count }).map((_, rowIdx) => (
-        <View key={`row-${rowIdx}`} className="flex-row">
+        <View key={`row-${rowIdx}`} className='flex-row'>
           {Array.from({ length: CARD_WIDTH_CONFIG.columns }).map((_, colIdx) => (
             <View key={`card-${rowIdx}-${colIdx}`} style={{ width: cardWidth + CARD_WIDTH_CONFIG.gap, paddingHorizontal: CARD_WIDTH_CONFIG.gap / 2 }}>
               <Skeleton width={cardWidth} height={cardHeight} borderRadius={12} />
               {/* Both lines are the same title size: AnimeCard has no subtitle */}
-              <View className="mt-2.5 gap-1.5">
-                <Skeleton width="85%" height={14} borderRadius={4} />
-                <Skeleton width="55%" height={14} borderRadius={4} />
+              <View className='mt-2.5 gap-1.5'>
+                <Skeleton width='85%' height={14} borderRadius={4} />
+                <Skeleton width='55%' height={14} borderRadius={4} />
               </View>
             </View>
           ))}

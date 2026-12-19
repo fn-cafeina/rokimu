@@ -1,14 +1,14 @@
-import { AnimeCard } from "@/components/AnimeCard";
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { SectionTitle } from "@/components/ui/SectionTitle";
-import { useSavedStore } from "@/stores/savedStore";
-import type { Anime } from "@/types";
-import { TAB_BAR_OFFSET, calcCardWidth } from "@/utils/layout";
-import { FlashList } from "@shopify/flash-list";
-import { useCallback } from "react";
-import { useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AnimeCard } from '@/components/AnimeCard';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SectionTitle } from '@/components/ui/SectionTitle';
+import { useSavedStore } from '@/stores/savedStore';
+import type { Anime } from '@/types';
+import { TAB_BAR_OFFSET, calcCardWidth } from '@/utils/layout';
+import { FlashList } from '@shopify/flash-list';
+import { useCallback } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function LibraryContent() {
   const saved = useSavedStore((s) => s.saved);
@@ -17,19 +17,19 @@ function LibraryContent() {
   const cardWidth = calcCardWidth(screenWidth);
 
   const renderItem = useCallback(({ item }: { item: Anime }) => (
-    <View className="mb-3" style={{ paddingHorizontal: 6 }}>
+    <View className='mb-3' style={{ paddingHorizontal: 6 }}>
       <AnimeCard anime={item} width={cardWidth} />
     </View>
   ), [cardWidth]);
 
   return (
-    <View className="flex-1 bg-black">
+    <View className='flex-1 bg-black'>
       {saved.length > 0 && (
-        <View className="px-5 pb-3" style={{ paddingTop: insets.top + 16 }}>
+        <View className='px-5 pb-3' style={{ paddingTop: insets.top + 16 }}>
           <SectionTitle>Biblioteca</SectionTitle>
         </View>
       )}
-      <View className="flex-1 px-5">
+      <View className='flex-1 px-5'>
         <FlashList
           data={saved}
           keyExtractor={(item: Anime) => item.url}
@@ -40,9 +40,9 @@ function LibraryContent() {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <EmptyState
-              icon="bookmark"
-              title="Biblioteca vacía"
-              subtitle="Guardá un anime desde su detalle para retomarlo aquí."
+              icon='bookmark'
+              title='Biblioteca vacía'
+              subtitle='Guardá un anime desde su detalle para retomarlo aquí.'
             />
           }
         />

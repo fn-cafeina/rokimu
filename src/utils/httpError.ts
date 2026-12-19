@@ -6,7 +6,7 @@
 
 /** The native downloader reports the HTTP status only inside its error message. */
 export function statusOf(error: unknown): number | null {
-  const message = error instanceof Error ? error.message : "";
+  const message = error instanceof Error ? error.message : '';
   const match = /status: (\d{3})/.exec(message);
   return match?.[1] != null ? parseInt(match[1], 10) : null;
 }
@@ -17,7 +17,7 @@ const TRANSIENT =
   /SocketTimeoutException|ConnectException|UnknownHostException|failed to connect|Unable to resolve host|Connection reset|connection abort|stream was reset/i;
 
 export function isTransient(error: unknown): boolean {
-  return TRANSIENT.test(error instanceof Error ? error.message : "");
+  return TRANSIENT.test(error instanceof Error ? error.message : '');
 }
 
 /**

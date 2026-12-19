@@ -1,5 +1,5 @@
-import React, { memo, useMemo } from "react";
-import type { AnimeDetail, AnimeRelations, Episode } from "@/types";
+import React, { memo, useMemo } from 'react';
+import type { AnimeDetail, AnimeRelations, Episode } from '@/types';
 import {
   CoverHeader,
   EpisodesHeader,
@@ -9,7 +9,7 @@ import {
   SynopsisSection,
   WatchedProgress,
   buildRelatedItems,
-} from "./AnimeDetailsSections";
+} from './AnimeDetailsSections';
 
 interface AnimeDetailsHeaderProps {
   anime: AnimeDetail | null;
@@ -21,7 +21,7 @@ interface AnimeDetailsHeaderProps {
   /** Episode the detail CTA opens; null hides the button. */
   ctaEpisode: Episode | null;
   /** What the CTA does: resume in progress, start, or rewatch from scratch. */
-  ctaMode: "continue" | "start" | "rewatch";
+  ctaMode: 'continue' | 'start' | 'rewatch';
   onResume: (episode: Episode) => void;
   watchedCount: number;
 }
@@ -75,4 +75,4 @@ export const AnimeDetailsHeader = memo(
   },
 );
 
-AnimeDetailsHeader.displayName = "AnimeDetailsHeader";
+AnimeDetailsHeader.displayName = 'AnimeDetailsHeader';
