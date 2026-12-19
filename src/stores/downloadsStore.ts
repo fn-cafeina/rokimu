@@ -1,12 +1,14 @@
 import { create } from "zustand";
 import {
-  deleteDownloadFolder,
-  deleteEpisodeDownload,
   downloadEpisode,
-  isEpisodeDownloaded,
   toDownloadError,
   type EpisodeTarget,
 } from "@/services/downloader";
+import {
+  deleteDownloadFolder,
+  deleteEpisodeDownload,
+  isEpisodeDownloaded,
+} from "@/services/downloadPaths";
 import { storage } from "@/utils/storage";
 import { logger } from "@/utils/logger";
 import {

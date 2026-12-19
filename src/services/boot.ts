@@ -6,7 +6,7 @@ import { useUpdateStore, UPDATE_CHECK_KEY } from "@/stores/updateStore";
 import { isWorthKeepingOffline } from "@/hooks/useAnimeSnapshot";
 import { prunePersistedRanges } from "@/hooks/usePersistedRange";
 import { resetToPortrait } from "@/services/playerUI";
-import { scanDownloadFolders } from "@/services/downloader";
+import { scanDownloadFolders } from "@/services/downloadPaths";
 import { pruneAnimeSnapshots } from "@/utils/animeSnapshot";
 import { purgeSourceCache, pruneExpiredCache } from "@/utils/cache";
 import { logger } from "@/utils/logger";

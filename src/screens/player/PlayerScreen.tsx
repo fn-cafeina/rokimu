@@ -11,7 +11,7 @@ import { usePlayerStore } from "@/stores/playerStore";
 import { downloadedForEpisode, useDownloadsStore } from "@/stores/downloadsStore";
 import { useHistoryStore } from "@/stores/historyStore";
 import { findHistoryEntry } from "@/utils/history";
-import { readEpisodeRecord } from "@/services/downloader";
+import { readEpisodeRecord } from "@/services/downloadPaths";
 import { fetchSkipTimesCached } from "@/services/aniskip";
 import { setupImmersiveMode, cleanupImmersiveMode } from "@/services/playerUI";
 import type { SkipTimes } from "@/types";
