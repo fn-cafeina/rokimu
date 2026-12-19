@@ -1,7 +1,7 @@
 import "../global.css";
 import { UpdateModal } from "@/components/app/UpdateModal";
 import { UserAgentProbe } from "@/components/app/UserAgentProbe";
-import { FilterSheet } from "@/components/search/FilterSheet";
+import { FilterSheet } from "@/screens/search/components/FilterSheet";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { bootApp } from "@/services/boot";
 import { isPlayerActive, resetToPortrait } from "@/services/playerUI";
