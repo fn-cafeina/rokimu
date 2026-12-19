@@ -13,25 +13,9 @@ it remembers where you stopped, and it keeps what you download.
 
 <div align="center">
 
-<table>
-  <tr>
-    <td width="45%"><img src="docs/screenshots/01-explorar.jpg" width="100%" alt="Explorar: el catálogo, con buscador y filtros"></td>
-    <td width="45%"><img src="docs/screenshots/02-detalle.jpg" width="100%" alt="Detalle: sinopsis, géneros, progreso y episodios"></td>
-  </tr>
-  <tr>
-    <td><sub>Explorar</sub></td>
-    <td><sub>Detalle</sub></td>
-  </tr>
-</table>
-
-<table align="center" width="90%">
-  <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/04-biblioteca.jpg" width="100%" alt="Biblioteca: lo que guardaste"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Biblioteca</sub></td>
-  </tr>
-</table>
+<img src="docs/screenshots/01-explorar.jpg" width="30%" alt="Explorar: el catálogo, con buscador y filtros" />
+<img src="docs/screenshots/02-detalle.jpg" width="30%" alt="Detalle: sinopsis, géneros, progreso y episodios" />
+<img src="docs/screenshots/04-biblioteca.jpg" width="30%" alt="Biblioteca: lo que guardaste" />
 
 </div>
 
