@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppError, Episode, EpisodeSheetRow, VideoServer } from "@/types";
 import {
   downloadKey,
-  entriesForEpisode,
   useDownloadsStore,
   type DownloadEntry,
 } from "@/stores/downloadsStore";
+import { entriesForEpisode } from "@/utils/downloadQueue";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { orderServers } from "@/utils/serverOrder";
 import Animated, { FadeIn } from "react-native-reanimated";

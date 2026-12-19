@@ -55,38 +55,6 @@ interface DownloadsState {
 }
 
 
-/** Every entry of one episode, whatever language it belongs to. */
-export function entriesForEpisode(
-  entries: Record<string, DownloadEntry>,
-  slug: string,
-  number: string,
-): DownloadEntry[] {
-  return Object.values(entries).filter((entry) => entry.slug === slug && entry.number === number);
-}
-
-export function downloadedForEpisode(
-  entries: Record<string, DownloadEntry>,
-  slug: string,
-  number: string,
-): DownloadEntry[] {
-  return entriesForEpisode(entries, slug, number).filter((entry) => entry.status === "done");
-}
-
-/** The entry that owns the episode's button: work in flight wins, then done. */
-export function activeEntryForEpisode(
-  entries: Record<string, DownloadEntry>,
-  slug: string,
-  number: string,
-): DownloadEntry | undefined {
-  const mine = entriesForEpisode(entries, slug, number);
-  return (
-    mine.find((entry) => entry.status === "downloading") ??
-    mine.find((entry) => entry.status === "queued") ??
-    mine.find((entry) => entry.status === "done") ??
-    mine.find((entry) => entry.status === "error")
-  );
-}
-
 function clampConcurrency(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_DOWNLOAD_CONCURRENCY;
   return Math.min(MAX_DOWNLOAD_CONCURRENCY, Math.max(MIN_DOWNLOAD_CONCURRENCY, Math.round(value)));

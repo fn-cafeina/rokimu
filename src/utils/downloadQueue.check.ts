@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  activeEntryForEpisode,
   classifyFolders,
   downloadKey,
+  downloadedForEpisode,
+  entriesForEpisode,
   drainStartable,
   hasDownloadFor,
   hydrateQueue,
@@ -21,6 +24,16 @@ const entry = (overrides: Partial<QueuedEntry> = {}): QueuedEntry => ({
   status: "queued",
   ...overrides,
 });
+
+// One episode can hold several languages: the button prefers work in flight
+const mixed = {
+  a: entry({ status: "done", language: "Latino" }),
+  b: entry({ status: "downloading", language: "Castellano" }),
+  c: entry({ status: "done", number: "2", language: "Latino" }),
+};
+assert.equal(activeEntryForEpisode(mixed, "one-piece", "1")?.language, "Castellano");
+assert.equal(downloadedForEpisode(mixed, "one-piece", "1").length, 1);
+assert.equal(entriesForEpisode(mixed, "one-piece", "1").length, 2);
 
 // The language is part of the key, and the default keeps its own slot
 assert.equal(downloadKey("one-piece", "1", "Latino"), "one-piece_1_Latino");

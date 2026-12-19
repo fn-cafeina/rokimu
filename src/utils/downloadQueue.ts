@@ -175,3 +175,35 @@ export function drainStartable<T>(
   }
   return { start, rest };
 }
+
+/** Every entry of one episode, whatever language it belongs to. */
+export function entriesForEpisode<T extends QueuedEntry>(
+  entries: Record<string, T>,
+  slug: string,
+  number: string,
+): T[] {
+  return Object.values(entries).filter((entry) => entry.slug === slug && entry.number === number);
+}
+
+export function downloadedForEpisode<T extends QueuedEntry>(
+  entries: Record<string, T>,
+  slug: string,
+  number: string,
+): T[] {
+  return entriesForEpisode(entries, slug, number).filter((entry) => entry.status === "done");
+}
+
+/** The entry that owns the episode's button: work in flight wins, then done. */
+export function activeEntryForEpisode<T extends QueuedEntry>(
+  entries: Record<string, T>,
+  slug: string,
+  number: string,
+): T | undefined {
+  const mine = entriesForEpisode(entries, slug, number);
+  return (
+    mine.find((entry) => entry.status === "downloading") ??
+    mine.find((entry) => entry.status === "queued") ??
+    mine.find((entry) => entry.status === "done") ??
+    mine.find((entry) => entry.status === "error")
+  );
+}
