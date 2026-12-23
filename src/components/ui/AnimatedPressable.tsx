@@ -41,7 +41,6 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
   accessibilityHint,
   hapticFeedback = false,
   debounceMs = DEFAULT_DEBOUNCE_MS,
-  android_ripple,
   ...rest
 }) => {
   const lastPressTimeRef = useRef(0);
@@ -93,7 +92,6 @@ export const AnimatedPressable: React.FC<AnimatedPressableProps> = ({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityRole='button'
-      android_ripple={android_ripple ?? { color: 'rgba(255,255,255,0.12)' }}
       {...rest}
     >
       {children}

@@ -155,7 +155,6 @@ export function SynopsisSection({
       <SectionTitle>Sinopsis</SectionTitle>
       <AnimatedPressable
         accessibilityRole='button'
-        accessibilityState={{ expanded: isExpanded }}
         className='mt-3'
         onPress={() => { setIsExpanded(!isExpanded); }}
       >
@@ -200,7 +199,6 @@ export function RelatedSection({ items }: { items: RelatedItem[] }) {
           renderItem={({ item }) => (
             <AnimatedPressable
               className='w-[100px] mr-3'
-              accessibilityLabel={`${item.type === 'related' ? 'Relacionado' : TYPE_LABEL[item.type]}: ${item.anime.name}`}
               onPress={() => navigateToRelatedAnime(item.anime.slug)}
             >
               <View className='relative'>
@@ -243,14 +241,11 @@ export function EpisodesHeader({
         onPress={toggleSort}
         accessibilityLabel={isAscending ? 'Ordenar episodios: más recientes primero' : 'Ordenar episodios: más antiguos primero'}
         hitSlop={4}
-        className='min-h-12 flex-row items-center justify-end gap-1.5'
+        className='min-h-12 min-w-12 items-center justify-center'
       >
-        <Text className='text-xs font-semibold text-accent'>
-          {isAscending ? 'Antiguos primero' : 'Recientes primero'}
-        </Text>
         <Feather
           name={isAscending ? 'chevron-up' : 'chevron-down'}
-          size={18}
+          size={20}
           color={ACCENT_COLOR}
         />
       </AnimatedPressable>

@@ -7,7 +7,6 @@ import { AppRefreshControl } from '@/components/ui/AppRefreshControl';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { DetailTopBar } from '@/screens/anime/components/DetailTopBar';
-import { DetailTabs, DETAIL_TABS_HEIGHT, type DetailTab } from '@/screens/anime/components/DetailTabs';
 import { DetailSkeleton } from '@/screens/anime/components/DetailSkeleton';
 import { useAnimeDetailScreen } from '@/hooks/useAnimeDetailScreen';
 import { navigateBack } from '@/utils/navigation';
@@ -19,18 +18,13 @@ import { TAB_BAR_OFFSET } from '@/utils/layout';
 import { orderEpisodes } from '@/hooks/episodePagination';
 
 import { useLocalSearchParams } from 'expo-router';
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import Feather from '@expo/vector-icons/Feather';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import Animated, { useSharedValue } from 'react-native-reanimated';
-import { ACCENT_COLOR } from '@/config/theme';
+import { FlashList } from '@shopify/flash-list';
+import { memo, useCallback, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCrossfade } from '@/hooks/useCrossfade';
 import type { Episode, HistoryItem } from '@/types';
-
-const DETAIL_TOP_BAR_HEIGHT = 56;
-const scrollOffsets = new Map<string, number>();
 
 interface EpisodeRowProps {
   slug: string;
@@ -50,21 +44,11 @@ const EpisodeRow = memo(function EpisodeRow({ slug, episode, entry, onPress, onD
   // so the bar is the only thing that reports the progress
   const barProgress = isWatched ? duration : progress;
 
-  const stateLabel = isWatched ? ', visto' : hasProgress ? `, ${Math.round(pct)}% visto` : '';
-
   return (
-    <AnimatedPressable
-      onPress={() => onPress(episode)}
-      accessibilityLabel={`Episodio ${episode.number}${stateLabel}`}
-    >
-      <View className='rounded-xl bg-neutral-900 overflow-hidden'>
+    <AnimatedPressable onPress={() => onPress(episode)}>
+      <View className='rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden'>
         <View className='flex-row items-center justify-between p-4'>
-          <View className='flex-row items-center gap-2'>
-            <Text className='text-base font-semibold text-white'>Episodio {episode.number}</Text>
-            {isWatched ? (
-              <Feather name='check-circle' size={16} color={ACCENT_COLOR} />
-            ) : null}
-          </View>
+          <Text className='text-base font-semibold text-white'>Episodio {episode.number}</Text>
           <View className='flex-row items-center gap-4'>
             <EpisodeDownloadButton
               slug={slug}
@@ -135,45 +119,6 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
 
   const showContent = view === 'content';
   const { keepSkeleton, skeletonStyle, contentStyle } = useCrossfade(showContent);
-  const scrollY = useSharedValue(0);
-  const listRef = useRef<FlashListRef<Episode>>(null);
-  const anchorYRef = useRef<Record<DetailTab, number>>({ resumen: 0, episodios: 0, relacionados: 0 });
-  const [activeTab, setActiveTab] = useState<DetailTab>('resumen');
-  const slugKey = slug as string;
-  const hasRelations = anime?.relations != null && (
-    anime.relations.prequel.length + anime.relations.sequel.length + anime.relations.related.length
-  ) > 0;
-  const barsHeight = insets.top + DETAIL_TOP_BAR_HEIGHT + DETAIL_TABS_HEIGHT;
-
-  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = event.nativeEvent.contentOffset.y;
-    // eslint-disable-next-line react-hooks/immutability -- Reanimated shared values are mutable boxes by design; the compiler cannot model them
-    scrollY.value = y;
-    scrollOffsets.set(slugKey, y);
-    const anchors = anchorYRef.current;
-    const next: DetailTab =
-      hasRelations && y >= anchors.relacionados - 8 ? 'relacionados'
-        : y >= anchors.episodios - 8 ? 'episodios'
-          : 'resumen';
-    setActiveTab((prev) => (prev === next ? prev : next));
-  }, [scrollY, slugKey, hasRelations]);
-
-  const handleAnchorLayout = useCallback((tab: 'episodios' | 'relacionados', y: number) => {
-    anchorYRef.current[tab] = y;
-  }, []);
-
-  const handleSelectTab = useCallback((tab: DetailTab) => {
-    setActiveTab(tab);
-    const offset = tab === 'resumen' ? 0 : anchorYRef.current[tab];
-    listRef.current?.scrollToOffset({ offset, animated: true });
-  }, []);
-
-  const handleListLoad = useCallback(() => {
-    const saved = scrollOffsets.get(slugKey);
-    if (saved != null && saved > 0) {
-      listRef.current?.scrollToOffset({ offset: saved, animated: false });
-    }
-  }, [slugKey]);
 
   if (view === 'error') {
     return (
@@ -190,19 +135,16 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
         <Animated.View style={[{ flex: 1 }, contentStyle]}>
           <View className='flex-1 bg-black'>
               <FlashList
-                ref={listRef}
                 data={visibleEpisodes}
                 keyExtractor={(item: Episode) => item.id}
                 renderItem={renderEpisode}
                 ItemSeparatorComponent={RowSeparator}
-                contentContainerStyle={{ paddingTop: barsHeight, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+                contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
                 showsVerticalScrollIndicator={false}
-                onScroll={handleScroll}
-                onLoad={handleListLoad}
-                scrollEventThrottle={16}
                 refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={refresh} />}
                 ListHeaderComponent={
                   <>
+                    <DetailTopBar anime={anime} onBack={navigateBack} />
                     <AnimeDetailsHeader
                       anime={anime}
                       relations={anime?.relations ?? null}
@@ -214,7 +156,6 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                       ctaMode={ctaMode}
                       onResume={handleEpisodePress}
                       watchedCount={watchedCount}
-                      onAnchorLayout={handleAnchorLayout}
                     />
                     {ranges.length > 0 && (
                       <EpisodeRangeSelector ranges={ranges} activeRangeIdx={activeRangeIdx} setActiveRangeIdx={setActiveRangeIdx} isRestoring={isRestoring} />
@@ -229,21 +170,6 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                   />
                 }
               />
-
-              <View className='absolute left-0 right-0 top-0' style={{ zIndex: 10, elevation: 10 }}>
-                <DetailTopBar anime={anime} onBack={navigateBack} scrollY={scrollY} />
-              </View>
-              <View
-                className='absolute left-0 right-0'
-                style={{ top: insets.top + DETAIL_TOP_BAR_HEIGHT, zIndex: 9, elevation: 9 }}
-              >
-                <DetailTabs
-                  active={activeTab}
-                  onSelect={handleSelectTab}
-                  showRelated={hasRelations}
-                  scrollY={scrollY}
-                />
-              </View>
 
               <EpisodeSheetModal
                 slug={slug as string}

@@ -6,7 +6,7 @@ interface SectionTitleProps {
 }
 
 export const SectionTitle = ({ children }: SectionTitleProps) => (
-  <Text accessibilityRole='header' className='text-base font-semibold text-neutral-300'>
+  <Text className='text-sm font-semibold uppercase tracking-wide text-neutral-500'>
     {children}
   </Text>
 );

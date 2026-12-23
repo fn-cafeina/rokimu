@@ -54,7 +54,7 @@ export const EpisodeRangeSelector = memo(({
           return (
             <AnimatedPressable
               onPress={() => { setActiveRangeIdx(index); }}
-              className={`rounded-lg gap-3 w-[90px] items-center py-2 ${isActive ? 'bg-accent/15 border border-accent/40' : 'bg-neutral-900 border border-transparent'}`}
+              className={`rounded-lg bg-neutral-900 gap-3 w-[90px] items-center py-2 ${isActive ? 'bg-accent/15' : ''}`}
             >
               <Text className={`text-xs ${isActive ? 'text-accent' : 'text-neutral-500'}`}>
                 {item.label}

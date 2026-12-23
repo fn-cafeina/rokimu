@@ -1,5 +1,4 @@
 import React, { memo, useMemo } from 'react';
-import { View } from 'react-native';
 import type { AnimeDetail, AnimeRelations, Episode } from '@/types';
 import {
   CoverHeader,
@@ -25,7 +24,6 @@ interface AnimeDetailsHeaderProps {
   ctaMode: 'continue' | 'start' | 'rewatch';
   onResume: (episode: Episode) => void;
   watchedCount: number;
-  onAnchorLayout?: (tab: 'episodios' | 'relacionados', y: number) => void;
 }
 
 export const AnimeDetailsHeader = memo(
@@ -40,14 +38,13 @@ export const AnimeDetailsHeader = memo(
     ctaMode,
     onResume,
     watchedCount,
-    onAnchorLayout,
   }: AnimeDetailsHeaderProps) => {
     const totalEpisodes = anime?.episodes.length ?? 0;
     const relatedItems = useMemo(() => buildRelatedItems(relations), [relations]);
     const genres = anime?.genres ?? [];
 
     return (
-      <View>
+      <>
         <CoverHeader anime={anime} />
 
         {genres.length > 0 ? <GenreChips genres={genres} /> : null}
@@ -66,20 +63,14 @@ export const AnimeDetailsHeader = memo(
           setIsExpanded={setIsExpanded}
         />
 
-        {relatedItems != null ? (
-          <View onLayout={(event) => { onAnchorLayout?.('relacionados', event.nativeEvent.layout.y); }}>
-            <RelatedSection items={relatedItems} />
-          </View>
-        ) : null}
+        {relatedItems != null ? <RelatedSection items={relatedItems} /> : null}
 
-        <View onLayout={(event) => { onAnchorLayout?.('episodios', event.nativeEvent.layout.y); }}>
-          <EpisodesHeader
-            totalEpisodes={totalEpisodes}
-            isAscending={isAscending}
-            toggleSort={toggleSort}
-          />
-        </View>
-      </View>
+        <EpisodesHeader
+          totalEpisodes={totalEpisodes}
+          isAscending={isAscending}
+          toggleSort={toggleSort}
+        />
+      </>
     );
   },
 );
