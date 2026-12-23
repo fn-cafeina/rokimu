@@ -43,7 +43,7 @@ export const TransportRow = memo(function TransportRow({
 
         <AnimatedPressable onPress={onTogglePlay} disabled={loading} className={`${BTN} w-16 h-16`}>
           {loading || buffering ? (
-            <ActivityIndicator size='small' color='white' />
+            <ActivityIndicator size='large' color='white' />
           ) : (
             <Feather
               name={isPlaying ? 'pause' : 'play'}

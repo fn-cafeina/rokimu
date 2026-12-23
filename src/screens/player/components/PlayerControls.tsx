@@ -110,7 +110,7 @@ export function PlayerControls({
   }, [player, loading, restartTimer]);
 
   const showCountdown = nextEpisodeCountdown !== null;
-  const buffering = !loading && (isBuffering || activePendingSeek != null);
+  const buffering = !loading && isBuffering;
   const interactive = visible ? 'box-none' : 'none';
 
   return (
