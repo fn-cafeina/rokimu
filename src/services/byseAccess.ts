@@ -68,7 +68,10 @@ async function attest(origin: string, signal?: AbortSignal): Promise<{ fingerpri
     throw new SourceError('Byse challenge incompleto', 'PARSER_ERROR');
   }
 
-  const { secretKey } = p256.keygen();
+  // Hermes has no global crypto.getRandomValues; Expo provides the CSPRNG.
+  // Imported lazily so the bun self-checks never load the native module.
+  const { getRandomBytes } = await import('expo-crypto');
+  const { secretKey } = p256.keygen(getRandomBytes(48));
   const publicKey = p256.getPublicKey(secretKey, false);
   const signature = p256.sign(new TextEncoder().encode(nonce), secretKey);
   const publicJwk = {
