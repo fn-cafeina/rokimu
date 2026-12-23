@@ -140,6 +140,9 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                 renderItem={renderEpisode}
                 ItemSeparatorComponent={RowSeparator}
                 contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+                // FlashList keeps the visible item anchored by default, which
+                // scrolls the screen when the episode order reverses
+                maintainVisibleContentPosition={{ disabled: true }}
                 showsVerticalScrollIndicator={false}
                 refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={refresh} />}
                 ListHeaderComponent={
