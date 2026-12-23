@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import React, { useMemo } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppError, Episode, EpisodeSheetRow, VideoServer } from '@/types';
 import {
@@ -11,7 +11,7 @@ import {
 import { entriesForEpisode } from '@/utils/downloadQueue';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { orderServers } from '@/utils/serverOrder';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ACCENT_COLOR } from '@/config/theme';
@@ -50,29 +50,39 @@ export const AnimeEpisodeModal = ({
   if (!visible) return null;
 
   return (
-    <View className='absolute inset-0 bg-black/80 justify-end'>
-      <Pressable className='absolute inset-0' onPress={onClose} />
+    <Modal visible transparent animationType='fade' statusBarTranslucent onRequestClose={onClose}>
+      <View className='flex-1 bg-black/80 justify-end'>
+        <Pressable className='absolute inset-0' onPress={onClose} accessibilityLabel='Cerrar' />
 
-      <View
-        className='bg-neutral-900 rounded-t-xl px-5 pt-5'
-        style={{ paddingBottom: insets.bottom + 16 }}
-      >
+        <Animated.View
+          entering={SlideInDown.duration(220)}
+          className='bg-neutral-900 rounded-t-2xl px-5 pt-3'
+          style={{ paddingBottom: insets.bottom + 16 }}
+        >
+          <View className='self-center mb-4 h-1 w-10 rounded-full bg-neutral-600' />
 
-        <View className='flex-row justify-between items-center mb-2'>
-          <Text className='text-white text-xl font-bold'>{title}</Text>
-          <Feather name='x' size={20} color='#a3a3a3' onPress={onClose} />
-        </View>
+          <View className='flex-row justify-between items-center mb-2'>
+            <Text className='flex-1 text-white text-xl font-bold' numberOfLines={1}>{title}</Text>
+            <AnimatedPressable
+              onPress={onClose}
+              accessibilityLabel='Cerrar'
+              hitSlop={8}
+              className='min-h-12 min-w-12 items-center justify-center'
+            >
+              <Feather name='x' size={20} color='#a3a3a3' />
+            </AnimatedPressable>
+          </View>
 
-        <Text className='text-neutral-400 text-xs mb-2'>
-          Selecciona un idioma
-        </Text>
+          <Text className='text-neutral-400 text-xs mb-2'>
+            Selecciona un idioma
+          </Text>
 
         <View className='gap-2'>
           {rows.map((row, index) => (
             <Animated.View key={row.key} entering={FadeIn.delay(index * 50).duration(200)}>
               <AnimatedPressable
                 accessibilityLabel={`Reproducir en ${row.language}`}
-                className='flex-row items-center bg-black p-4 rounded-xl'
+                className='flex-row items-center bg-neutral-950 p-4 rounded-xl'
                 onPress={row.onSelect}
               >
                 <Text className='text-white font-bold flex-1'>{row.language}</Text>
@@ -96,7 +106,7 @@ export const AnimeEpisodeModal = ({
           {showSkeletons ? (
             <View className='gap-2'>
               {Array.from({ length: 2 }).map((_, i) => (
-                <View key={`skel-${i}`} className='flex-row items-center bg-black p-4 rounded-xl'>
+                <View key={`skel-${i}`} className='flex-row items-center bg-neutral-950 p-4 rounded-xl'>
                   {/* h-8 matches the real row's action button box so the sheet
                       keeps its height when the languages arrive */}
                   <View className='h-8 justify-center'>
@@ -131,8 +141,9 @@ export const AnimeEpisodeModal = ({
             </View>
           ) : null}
         </View>
+        </Animated.View>
       </View>
-    </View>
+    </Modal>
   );
 };
 
