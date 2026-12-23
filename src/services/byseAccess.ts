@@ -19,6 +19,8 @@ const EXPIRY_MARGIN_MS = 30_000;
 
 const jsonHeaders = {
   'Content-Type': 'application/json',
+  // The WAF rejects Accept: application/json; RN fetch may default to it
+  Accept: '*/*',
   'User-Agent': BYSE_USER_AGENT,
 };
 

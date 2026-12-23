@@ -86,6 +86,8 @@ export function extractZilla(iframeUrl: string): StreamResult {
 
 const jsonHeaders = (ua: string): Record<string, string> => ({
   'Content-Type': 'application/json',
+  // The WAF rejects Accept: application/json
+  Accept: '*/*',
   'User-Agent': ua,
 });
 
