@@ -8,6 +8,7 @@ const BTN = 'rounded-full justify-center items-center bg-white/10';
 interface TransportRowProps {
   isPlaying: boolean;
   loading: boolean;
+  buffering: boolean;
   hasPrev: boolean;
   hasNext: boolean;
   onPrev: () => void;
@@ -20,6 +21,7 @@ interface TransportRowProps {
 export const TransportRow = memo(function TransportRow({
   isPlaying,
   loading,
+  buffering,
   hasPrev,
   hasNext,
   onPrev,
@@ -40,7 +42,7 @@ export const TransportRow = memo(function TransportRow({
         </AnimatedPressable>
 
         <AnimatedPressable onPress={onTogglePlay} disabled={loading} className={`${BTN} w-16 h-16`}>
-          {loading ? (
+          {loading || buffering ? (
             <ActivityIndicator size='small' color='white' />
           ) : (
             <Feather

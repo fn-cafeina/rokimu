@@ -6,7 +6,7 @@ import {
 } from '@/config/player';
 import type { VideoPlayer } from 'expo-video';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Pressable, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 import { NextEpisodeCountdown } from './NextEpisodeCountdown';
 import { PlayerTopBar } from './PlayerTopBar';
 import { SeekBar } from './SeekBar';
@@ -110,7 +110,7 @@ export function PlayerControls({
   }, [player, loading, restartTimer]);
 
   const showCountdown = nextEpisodeCountdown !== null;
-  const showBuffering = !loading && !showCountdown && (isBuffering || activePendingSeek != null);
+  const buffering = !loading && (isBuffering || activePendingSeek != null);
   const interactive = visible ? 'box-none' : 'none';
 
   return (
@@ -137,6 +137,7 @@ export function PlayerControls({
                 <TransportRow
                   isPlaying={isPlaying}
                   loading={loading}
+                  buffering={buffering}
                   hasPrev={hasPrev}
                   hasNext={hasNext}
                   onPrev={onPrev}
@@ -165,11 +166,6 @@ export function PlayerControls({
             />
           </Animated.View>
 
-          {showBuffering ? (
-            <View className='absolute inset-0 items-center justify-center' pointerEvents='none' style={{ zIndex: 4 }}>
-              <ActivityIndicator size='large' color='white' />
-            </View>
-          ) : null}
         </>
       ) : null}
 
