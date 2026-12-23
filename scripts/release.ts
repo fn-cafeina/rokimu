@@ -142,6 +142,26 @@ function assertReady(
   }
 }
 
+const CHECKS: [command: string, args: string[]][] = [
+  ['bun', ['run', 'typecheck']],
+  ['bun', ['run', 'check']],
+  ['bun', ['run', 'lint']],
+  ['npx', ['expo-doctor@1.21.8']],
+];
+
+/** Same checks CI runs, before any file, commit or tag is touched. */
+function runChecks(): void {
+  for (const [command, args] of CHECKS) {
+    const res = spawnSync(command, args, { stdio: 'inherit' });
+    if (res.error) {
+      throw new Error(`${command} ${args.join(' ')}: ${res.error.message}`);
+    }
+    if (res.status !== 0) {
+      throw new Error(`preflight failed: ${command} ${args.join(' ')}`);
+    }
+  }
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
@@ -169,6 +189,7 @@ function main(): void {
       console.log(
         `Dry run ${current} -> ${version} (${tag}), nothing is touched:`,
       );
+      console.log('  0. preflight: typecheck, check, lint, expo-doctor');
       console.log(`  1. app.json expo.version -> ${version}`);
       console.log(`  2. package.json version -> ${version}`);
       console.log(`  3. git commit -m "chore(release): ${tag}"`);
@@ -176,6 +197,8 @@ function main(): void {
       console.log('  5. git push origin main --follow-tags');
       return;
     }
+
+    runChecks();
 
     writeFileSync('app.json', nextApp);
     writeFileSync('package.json', nextPkg);
