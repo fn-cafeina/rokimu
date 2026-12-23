@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { VideoPlayer } from 'expo-video';
+import { AppState } from 'react-native';
 import { WATCHED_THRESHOLD } from '@/hooks/episodeProgress';
 import { useHistoryStore } from '@/stores/historyStore';
 import type { ResourceState } from '@/utils/resource';
@@ -55,6 +56,20 @@ export function useProgressSaving({
     const interval = setInterval(saveProgress, 30000);
     return () => { clearInterval(interval); };
   }, [streamUrl, streamStatus, saveProgress]);
+
+  useEffect(() => {
+    const sub = player.addListener('playingChange', ({ isPlaying }) => {
+      if (!isPlaying) saveProgress();
+    });
+    return () => { sub.remove(); };
+  }, [player, saveProgress]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') saveProgress();
+    });
+    return () => { sub.remove(); };
+  }, [saveProgress]);
 
   useEffect(() => {
     return () => {
