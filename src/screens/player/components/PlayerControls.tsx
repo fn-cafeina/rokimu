@@ -1,7 +1,12 @@
 import { useAutoHide } from '@/hooks/useAutoHide';
+import {
+  SEEK_CONFIRM_SLACK_SECONDS,
+  SEEK_DEBOUNCE_MS,
+  SEEK_STEP_SECONDS,
+} from '@/config/player';
 import type { VideoPlayer } from 'expo-video';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Animated, Pressable, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Pressable, View } from 'react-native';
 import { NextEpisodeCountdown } from './NextEpisodeCountdown';
 import { PlayerTopBar } from './PlayerTopBar';
 import { SeekBar } from './SeekBar';
@@ -30,11 +35,26 @@ export function PlayerControls({
   hasPrev, hasNext, loading, insetTop, nextEpisodeCountdown, nextEpisodeNumber,
   onPrev, onNext, onBack, onCancelNextEpisode, onConfirmNextEpisode,
 }: PlayerControlsProps) {
-  const { currentTime, duration, isPlaying } = usePlayState(player);
+  const { currentTime, duration, isPlaying, isBuffering } = usePlayState(player);
 
   const [visible, setVisible] = useState(true);
   const { restartTimer, clearTimer } = useAutoHide(visible, isPlaying, 3000, () => { setVisible(false); });
   const [fadeAnim] = useState(() => new Animated.Value(1));
+
+  // Seek target the UI already shows while the native player catches up. Rapid
+  // taps accumulate on this target and one coalesced seek is applied.
+  const [pendingSeek, setPendingSeek] = useState<number | null>(null);
+  const seekTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  let activePendingSeek = pendingSeek;
+  if (pendingSeek != null && Math.abs(currentTime - pendingSeek) <= SEEK_CONFIRM_SLACK_SECONDS) {
+    activePendingSeek = null;
+    setPendingSeek(null);
+  }
+  if (loading && pendingSeek != null) {
+    activePendingSeek = null;
+    setPendingSeek(null);
+  }
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
@@ -44,6 +64,27 @@ export function PlayerControls({
     }).start();
   }, [visible, fadeAnim]);
 
+  const queueSeek = useCallback((target: number) => {
+    const max = duration > 0 ? duration : 0;
+    const clamped = max > 0 ? Math.min(Math.max(0, target), max) : Math.max(0, target);
+    setPendingSeek(clamped);
+    if (seekTimerRef.current) clearTimeout(seekTimerRef.current);
+    seekTimerRef.current = setTimeout(() => {
+      seekTimerRef.current = undefined;
+      player.currentTime = clamped;
+    }, SEEK_DEBOUNCE_MS);
+  }, [player, duration]);
+
+  useEffect(() => {
+    if (!loading || !seekTimerRef.current) return;
+    clearTimeout(seekTimerRef.current);
+    seekTimerRef.current = undefined;
+  }, [loading]);
+
+  useEffect(() => () => {
+    if (seekTimerRef.current) clearTimeout(seekTimerRef.current);
+  }, []);
+
   const toggle = useCallback(() => {
     if (nextEpisodeCountdown !== null) return;
     setVisible((v) => !v);
@@ -52,16 +93,15 @@ export function PlayerControls({
 
   const seekBack = useCallback(() => {
     if (loading) return;
-    // seekBy lets the player snap to a nearby keyframe instead of an exact frame
-    player.seekBy(-10);
+    queueSeek((activePendingSeek ?? player.currentTime) - SEEK_STEP_SECONDS);
     restartTimer();
-  }, [player, loading, restartTimer]);
+  }, [player, loading, restartTimer, queueSeek, activePendingSeek]);
 
   const seekForward = useCallback(() => {
     if (loading) return;
-    player.seekBy(10);
+    queueSeek((activePendingSeek ?? player.currentTime) + SEEK_STEP_SECONDS);
     restartTimer();
-  }, [player, loading, restartTimer]);
+  }, [player, loading, restartTimer, queueSeek, activePendingSeek]);
 
   const togglePlay = useCallback(() => {
     if (loading) return;
@@ -70,6 +110,7 @@ export function PlayerControls({
   }, [player, loading, restartTimer]);
 
   const showCountdown = nextEpisodeCountdown !== null;
+  const showBuffering = !loading && !showCountdown && (isBuffering || activePendingSeek != null);
   const interactive = visible ? 'box-none' : 'none';
 
   return (
@@ -114,14 +155,21 @@ export function PlayerControls({
             pointerEvents={interactive}
           >
             <SeekBar
-              player={player}
               currentTime={currentTime}
               duration={duration}
               loading={loading}
+              pendingSeek={activePendingSeek}
               onSeekStart={clearTimer}
               onSeekEnd={restartTimer}
+              onSeekTo={queueSeek}
             />
           </Animated.View>
+
+          {showBuffering ? (
+            <View className='absolute inset-0 items-center justify-center' pointerEvents='none' style={{ zIndex: 4 }}>
+              <ActivityIndicator size='large' color='white' />
+            </View>
+          ) : null}
         </>
       ) : null}
 

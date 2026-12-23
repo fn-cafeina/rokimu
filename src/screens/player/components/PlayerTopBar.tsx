@@ -1,5 +1,6 @@
 import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
 import Feather from '@expo/vector-icons/Feather';
+import { memo } from 'react';
 import { Text, View } from 'react-native';
 
 interface PlayerTopBarProps {
@@ -9,7 +10,7 @@ interface PlayerTopBarProps {
   onBack: () => void;
 }
 
-export function PlayerTopBar({ animeTitle, episodeNumber, insetTop, onBack }: PlayerTopBarProps) {
+export const PlayerTopBar = memo(function PlayerTopBar({ animeTitle, episodeNumber, insetTop, onBack }: PlayerTopBarProps) {
   return (
     <View className='absolute top-0 left-0 right-0 flex-row items-start px-4' style={{ paddingTop: insetTop + 8, zIndex: 10 }}>
       <AnimatedPressable onPress={onBack} hitSlop={8} style={{ paddingTop: 2 }}>
@@ -21,4 +22,4 @@ export function PlayerTopBar({ animeTitle, episodeNumber, insetTop, onBack }: Pl
       </View>
     </View>
   );
-}
+});

@@ -4,6 +4,7 @@ import { PlayerControls } from '@/screens/player/components/PlayerControls';
 import { orderEpisodes } from '@/hooks/episodePagination';
 import { useAnimeDetail } from '@/hooks/useAnimeDetail';
 import { useEpisodeNavigation } from '@/hooks/useEpisodeNavigation';
+import { SEEK_TOLERANCE_SECONDS } from '@/config/player';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { usePlayerStore } from '@/stores/playerStore';
 import { setupImmersiveMode, cleanupImmersiveMode } from '@/services/playerUI';
@@ -45,9 +46,12 @@ function PlayerContent() {
       preferredForwardBufferDuration: 90,
       prioritizeTimeOverSizeThreshold: true,
     };
-    // HLS sync points are segment starts (~6-10s apart); a tighter window almost
-    // never matches one, so ExoPlayer decodes and discards from the segment keyframe
-    instance.seekTolerance = { toleranceBefore: 10, toleranceAfter: 10 };
+    // HLS sync points are segment starts (~6-10s apart); a few seconds of slack
+    // snaps to them without the 10s window shifting every seek far off target
+    instance.seekTolerance = {
+      toleranceBefore: SEEK_TOLERANCE_SECONDS,
+      toleranceAfter: SEEK_TOLERANCE_SECONDS,
+    };
     // Drives the progress bar; polling the player from JS re-rendered the whole
     // screen four times a second for the same value
     instance.timeUpdateEventInterval = 0.5;

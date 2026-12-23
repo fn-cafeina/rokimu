@@ -1,16 +1,16 @@
 import { ACCENT_COLOR } from '@/config/theme';
 import Slider from '@react-native-community/slider';
-import type { VideoPlayer } from 'expo-video';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 interface SeekBarProps {
-  player: VideoPlayer;
   currentTime: number;
   duration: number;
   loading: boolean;
+  pendingSeek: number | null;
   onSeekStart: () => void;
   onSeekEnd: () => void;
+  onSeekTo: (target: number) => void;
 }
 
 export function formatTime(seconds: number): string {
@@ -23,27 +23,17 @@ export function formatTime(seconds: number): string {
 }
 
 export function SeekBar({
-  player,
   currentTime,
   duration,
   loading,
+  pendingSeek,
   onSeekStart,
   onSeekEnd,
+  onSeekTo,
 }: SeekBarProps) {
   const [slidingValue, setSlidingValue] = useState<number | null>(null);
-  const [pendingSeek, setPendingSeek] = useState<{ target: number; from: number } | null>(null);
 
-  // Render-phase latch: once playback reaches the target, or lands elsewhere
-  // (a keyframe snap can put it seconds away), hand control back to playback.
-  if (
-    pendingSeek != null
-    && (Math.abs(currentTime - pendingSeek.target) <= 1.5
-      || Math.abs(currentTime - pendingSeek.from) > 0.5)
-  ) {
-    setPendingSeek(null);
-  }
-
-  const displayTime = slidingValue ?? pendingSeek?.target ?? currentTime;
+  const displayTime = slidingValue ?? pendingSeek ?? currentTime;
   const isSliding = slidingValue != null;
 
   return (
@@ -59,20 +49,19 @@ export function SeekBar({
             minimumValue={0}
             maximumValue={duration > 0 ? duration : 1}
             value={displayTime}
+            disabled={loading}
             onValueChange={(v) => {
               onSeekStart();
               setSlidingValue(v);
             }}
             onSlidingStart={() => {
               onSeekStart();
-              setSlidingValue(player.currentTime);
+              setSlidingValue(pendingSeek ?? currentTime);
             }}
             onSlidingComplete={(v) => {
+              setSlidingValue(null);
               if (!loading) {
-                // eslint-disable-next-line react-hooks/immutability -- expo-video player is a native imperative handle; seeking mutates it by design
-                player.currentTime = v;
-                setPendingSeek({ target: v, from: currentTime });
-                setSlidingValue(null);
+                onSeekTo(v);
                 onSeekEnd();
               }
             }}

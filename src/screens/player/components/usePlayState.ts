@@ -8,6 +8,7 @@ export function usePlayState(player: VideoPlayer) {
     currentTime: 0,
     duration: player.duration,
     isPlaying: player.playing,
+    isBuffering: player.status === 'loading',
   });
 
   useEffect(() => {
@@ -17,9 +18,13 @@ export function usePlayState(player: VideoPlayer) {
     const playingSub = player.addListener('playingChange', ({ isPlaying: playing }) => {
       setPlayState((prev) => ({ ...prev, isPlaying: playing }));
     });
+    const statusSub = player.addListener('statusChange', ({ status }) => {
+      setPlayState((prev) => ({ ...prev, isBuffering: status === 'loading' }));
+    });
     return () => {
       timeSub.remove();
       playingSub.remove();
+      statusSub.remove();
     };
   }, [player]);
 

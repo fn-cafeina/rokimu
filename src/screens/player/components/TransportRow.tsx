@@ -1,5 +1,6 @@
 import { AnimatedPressable } from '@/components/ui/AnimatedPressable';
 import Feather from '@expo/vector-icons/Feather';
+import { memo } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 const BTN = 'rounded-full justify-center items-center bg-white/10';
@@ -16,7 +17,7 @@ interface TransportRowProps {
   onTogglePlay: () => void;
 }
 
-export function TransportRow({
+export const TransportRow = memo(function TransportRow({
   isPlaying,
   loading,
   hasPrev,
@@ -61,4 +62,4 @@ export function TransportRow({
       </View>
     </View>
   );
-}
+});
