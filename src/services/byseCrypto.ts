@@ -151,7 +151,7 @@ function leadingZeroBits(digest: Uint32Array): number {
 // The nonce is at most 32 hex chars; the ':' plus up to 10 digits fit behind it
 const POW_BUF_SIZE = 64;
 // Small enough that one batch stays well under a frame on Hermes
-const POW_BATCH = 256;
+const POW_BATCH = 32;
 
 /**
  * The captcha gate: find the counter whose `"<nonce>:<counter>"` digest has
