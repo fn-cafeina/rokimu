@@ -7,6 +7,7 @@ import { downloadedForEpisode } from '@/utils/downloadQueue';
 import { findHistoryEntry, makeHistoryEntry, addToHistorySafe } from '@/utils/history';
 import { orderServers } from '@/utils/serverOrder';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { toAppError } from '@/utils/errors';
 import type { VideoServer } from '@/types';
 
 /** A saved episode plays from disk, even offline: no servers, no stream. */
@@ -22,6 +23,24 @@ function playFromDisk(
   if (saved?.playlistUri == null) return false;
   usePlayerStore.getState().playLocal(number, saved.playlistUri);
   return true;
+}
+
+function recordPreviousProgress(
+  player: VideoPlayer,
+  prevEpNumber: string,
+  nextNumber: string,
+  record: (number: string, progress?: number, duration?: number) => void,
+): void {
+  const ct = player.currentTime;
+  const dur = player.duration;
+  if (ct > 10 && dur > 0 && prevEpNumber !== '' && prevEpNumber !== nextNumber) {
+    record(prevEpNumber, ct, dur);
+  }
+}
+
+function settleAttemptFailure(attemptId: number, currentAttempt: number, error: unknown): void {
+  if (attemptId !== currentAttempt) return;
+  usePlayerStore.getState().failStream(toAppError(error));
 }
 
 function pickServer(servers: VideoServer[], lastLanguage: string | null): VideoServer | null {
@@ -57,13 +76,10 @@ export function useEpisodeNavigation(player: VideoPlayer, animeTitle: string, an
         }));
       };
 
-      const ct = player.currentTime;
-      const dur = player.duration;
-      if (ct > 10 && dur > 0 && prevEpNumber !== '' && prevEpNumber !== targetEp.number) {
-        record(prevEpNumber, ct, dur);
-      }
+      recordPreviousProgress(player, prevEpNumber, targetEp.number, record);
 
       setLoading(true);
+      player.pause();
       const store = usePlayerStore.getState();
       try {
         if (playFromDisk(targetSlug, targetEp.number, lastLanguage)) {
@@ -94,6 +110,8 @@ export function useEpisodeNavigation(player: VideoPlayer, animeTitle: string, an
         const existing = findHistoryEntry(useHistoryStore.getState().lastViewed, targetSlug, targetEp.number);
         setCurrentEpNumber(targetEp.number);
         record(targetEp.number, existing?.progress, existing?.duration);
+      } catch (error) {
+        settleAttemptFailure(attemptId, attemptRef.current, error);
       } finally {
         // A superseded attempt must not clear the newer attempt's spinner
         if (attemptRef.current === attemptId) setLoading(false);

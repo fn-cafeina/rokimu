@@ -3,7 +3,6 @@ import type { VideoPlayer } from 'expo-video';
 import { WATCHED_THRESHOLD } from '@/hooks/episodeProgress';
 import { useHistoryStore } from '@/stores/historyStore';
 import { findHistoryEntry } from '@/utils/history';
-import { useDownloadsStore } from '@/stores/downloadsStore';
 import { usePlayerStore } from '@/stores/playerStore';
 import type { ResourceState } from '@/utils/resource';
 import type { StreamUrlResult } from '@/types';
@@ -27,16 +26,9 @@ function seekToSavedProgress(player: VideoPlayer, slug: string, number: string):
   try { player.currentTime = progress; } catch {}
 }
 
-function reportVideoFailure(streamUrl: string | null, message: string | undefined): void {
-  // A local copy that fails the video layer is dead on disk: deleting it
-  // keeps the retry from replaying the same broken file and lets it fall
-  // through to the network
-  if (streamUrl != null && streamUrl.startsWith('file://')) {
-    const broken = Object.entries(useDownloadsStore.getState().entries).find(
-      ([, entry]) => entry.playlistUri === streamUrl,
-    );
-    if (broken != null) void useDownloadsStore.getState().remove(broken[0]);
-  }
+function reportVideoFailure(message: string | undefined): void {
+  // A video-layer failure can be transient (decoder, memory, surface): never
+  // delete the local file here, only report the error
   usePlayerStore.getState().failStream({ type: 'VIDEO_ERROR', message: message ?? 'Video player error' });
 }
 
@@ -54,17 +46,17 @@ function attachStatusHandler(
   errorReloadRef: RefObject<string | null>,
 ): () => void {
   const sub = player.addListener('statusChange', ({ status, error }) => {
-    if (status !== 'error') return;
+    if (status !== 'error' || stream.status !== 'success') return;
     const data = stream.data;
     if (streamUrl != null && data != null && errorReloadRef.current !== streamUrl) {
       errorReloadRef.current = streamUrl;
       void player
         .replaceAsync({ uri: streamUrl, headers: data.headers ?? undefined, contentType: data.contentType ?? 'auto' })
         .then(() => player.play())
-        .catch(() => reportVideoFailure(streamUrl, error?.message));
+        .catch(() => reportVideoFailure(error?.message));
       return;
     }
-    reportVideoFailure(streamUrl, error?.message);
+    reportVideoFailure(error?.message);
   });
   return () => sub.remove();
 }
@@ -98,7 +90,7 @@ export function useStreamPlayback({
           await player.replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined, contentType: streamContentType });
         } catch (error) {
           loadedUrlRef.current = null;
-          if (!cancelled) reportVideoFailure(streamUrl, error instanceof Error ? error.message : undefined);
+          if (!cancelled) reportVideoFailure(error instanceof Error ? error.message : undefined);
           return;
         }
         if (cancelled) return;
@@ -114,11 +106,11 @@ export function useStreamPlayback({
     return () => { cancelled = true; };
   }, [streamUrl, streamHeaders, streamContentType, player, slug, streamEpNumber, stream.status, networkOkRef]);
 
-  // A failure must stop the media the player still holds and force the next
-  // attempt to reload: skipping the replace would leave ExoPlayer on a
-  // terminal error state that play() cannot recover from
+  // Loading a new episode or failing stops the media the player still holds;
+  // a new load also drops the loaded URL so the next success replaces it.
+  // On error, skipping the replace would leave ExoPlayer terminal.
   useEffect(() => {
-    if (stream.status !== 'error') return;
+    if (stream.status !== 'error' && stream.status !== 'loading') return;
     player.pause();
     loadedUrlRef.current = null;
   }, [stream.status, player]);
