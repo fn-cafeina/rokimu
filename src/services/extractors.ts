@@ -4,6 +4,7 @@ import { currentUserAgent } from '@/services/userAgent';
 import { ZILLA_FETCH_METADATA, SOURCE_REFERER } from '@/config/source';
 import { decrypt, powSolve, type PlaybackData } from './byseCrypto';
 import { bestStream, parseMaster, type MasterVariant } from './masterPlaylist';
+import { BYSE_USER_AGENT, getByseFingerprint, type ByseFingerprint } from './byseAccess';
 
 export { decrypt, powSolve, byseHash, selectKeyParts } from './byseCrypto';
 export { parseMaster, bestStream } from './masterPlaylist';
@@ -83,13 +84,8 @@ export function extractZilla(iframeUrl: string): StreamResult {
   };
 }
 
-// The attestation body accepts placeholder values: the gate is the proof of
-// work, not the fingerprint itself.
-const FINGERPRINT = { token: 'x', viewer_id: 'y', device_id: 'z', confidence: 0.9 };
-
 const jsonHeaders = (ua: string): Record<string, string> => ({
   'Content-Type': 'application/json',
-  Accept: 'application/json',
   'User-Agent': ua,
 });
 
@@ -104,11 +100,12 @@ function cancelledRequest(): Error {
 async function requestCaptcha(
   api: ByseApi,
   headers: Record<string, string>,
+  fingerprint: ByseFingerprint,
   signal: AbortSignal | undefined,
 ): Promise<{ nonce: string; difficulty: number; powToken: string }> {
   const res = await embedFetch(
     api('captcha'),
-    { method: 'POST', headers, body: JSON.stringify({}) },
+    { method: 'POST', headers, body: JSON.stringify({ fingerprint }) },
     signal,
     'Byse captcha',
   );
@@ -136,11 +133,12 @@ async function verifyCaptcha(
   headers: Record<string, string>,
   powToken: string,
   solution: string,
+  fingerprint: ByseFingerprint,
   signal: AbortSignal | undefined,
 ): Promise<string> {
   const res = await embedFetch(
     api('captcha/verify'),
-    { method: 'POST', headers, body: JSON.stringify({ pow_token: powToken, solution, fingerprint: FINGERPRINT }) },
+    { method: 'POST', headers, body: JSON.stringify({ pow_token: powToken, solution, fingerprint }) },
     signal,
     'Byse verify',
   );
@@ -157,6 +155,7 @@ async function requestPlayback(
   api: ByseApi,
   headers: Record<string, string>,
   captchaToken: string,
+  fingerprint: ByseFingerprint,
   signal: AbortSignal | undefined,
 ): Promise<unknown | 'spent'> {
   const res = await embedFetch(
@@ -164,7 +163,7 @@ async function requestPlayback(
     {
       method: 'POST',
       headers: { ...headers, 'X-Captcha-Token': captchaToken },
-      body: JSON.stringify({ fingerprint: FINGERPRINT }),
+      body: JSON.stringify({ fingerprint }),
     },
     signal,
     'Byse playback',
@@ -220,14 +219,15 @@ async function extractByse(iframeUrl: string, options?: EmbedOptions): Promise<S
   const code = u.pathname.split('/').filter(Boolean).pop();
   if (code == null || code === '') throw new SourceError('URL de Byse ilegible', 'PARSER_ERROR');
   const api: ByseApi = (operation) => `${u.origin}/api/videos/${encodeURIComponent(code)}/${operation}`;
-  const ua = options?.userAgent ?? currentUserAgent();
+  const ua = BYSE_USER_AGENT;
   const headers = jsonHeaders(ua);
+  const fingerprint = await getByseFingerprint(u.origin, options?.signal);
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const captcha = await requestCaptcha(api, headers, options?.signal);
+    const captcha = await requestCaptcha(api, headers, fingerprint, options?.signal);
     const solution = await solveCaptcha(captcha.nonce, captcha.difficulty, options?.signal);
-    const captchaToken = await verifyCaptcha(api, headers, captcha.powToken, solution, options?.signal);
-    const raw = await requestPlayback(api, headers, captchaToken, options?.signal);
+    const captchaToken = await verifyCaptcha(api, headers, captcha.powToken, solution, fingerprint, options?.signal);
+    const raw = await requestPlayback(api, headers, captchaToken, fingerprint, options?.signal);
     if (raw === 'spent') continue;
 
     const decrypted = decryptPlayback(raw);
