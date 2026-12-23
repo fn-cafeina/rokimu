@@ -19,8 +19,8 @@ import { orderEpisodes } from '@/hooks/episodePagination';
 
 import { useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
-import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCrossfade } from '@/hooks/useCrossfade';
@@ -119,6 +119,11 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
 
   const showContent = view === 'content';
   const { keepSkeleton, skeletonStyle, contentStyle } = useCrossfade(showContent);
+  const [showTitle, setShowTitle] = useState(false);
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const scrolled = event.nativeEvent.contentOffset.y > 56;
+    setShowTitle((prev) => (prev === scrolled ? prev : scrolled));
+  }, []);
 
   if (view === 'error') {
     return (
@@ -139,12 +144,13 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                 keyExtractor={(item: Episode) => item.id}
                 renderItem={renderEpisode}
                 ItemSeparatorComponent={RowSeparator}
-                contentContainerStyle={{ paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
+                contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: TAB_BAR_OFFSET + insets.bottom, flexGrow: 1 }}
                 showsVerticalScrollIndicator={false}
+                onScroll={handleScroll}
+                scrollEventThrottle={16}
                 refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={refresh} />}
                 ListHeaderComponent={
                   <>
-                    <DetailTopBar anime={anime} onBack={navigateBack} />
                     <AnimeDetailsHeader
                       anime={anime}
                       relations={anime?.relations ?? null}
@@ -170,6 +176,10 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
                   />
                 }
               />
+
+              <View className='absolute left-0 right-0 top-0' style={{ zIndex: 10, elevation: 10 }}>
+                <DetailTopBar anime={anime} onBack={navigateBack} showTitle={showTitle} />
+              </View>
 
               <EpisodeSheetModal
                 slug={slug as string}
