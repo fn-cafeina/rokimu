@@ -1,5 +1,4 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import type { SkipInterval, SkipTimes } from '@/types';
 import { logger } from '@/utils/logger';
 import type { DownloadedFolder, FolderRecord } from '@/utils/downloadQueue';
 
@@ -72,34 +71,11 @@ function readRecord(dir: Directory): FolderRecord | null {
       language: typeof parsed.language === 'string' ? parsed.language : null,
       createdAt: typeof parsed.createdAt === 'number' ? parsed.createdAt : 0,
     };
-    const skip = readSkipTimes(parsed.skip);
-    if (skip != null) record.skip = skip;
     return record;
   } catch (error) {
     logger.warn('download', `Unreadable record in ${dir.uri}`, error);
     return null;
   }
-}
-
-/** A malformed skip field is dropped, never trusted by the player. */
-function readSkipTimes(raw: unknown): SkipTimes | null {
-  if (raw == null || typeof raw !== 'object') return null;
-  const { op, ed } = raw as Record<string, unknown>;
-  const interval = (value: unknown): SkipInterval | null =>
-    typeof value === 'object' && value != null
-      && typeof (value as SkipInterval).start === 'number'
-      && typeof (value as SkipInterval).end === 'number'
-      ? (value as SkipInterval)
-      : null;
-  const opInterval = interval(op);
-  const edInterval = interval(ed);
-  if (opInterval == null && edInterval == null) return null;
-  return { op: opInterval, ed: edInterval };
-}
-
-/** Skip times of an episode already on disk, for the player's offline branch. */
-export function readEpisodeRecord(slug: string, number: string, language: string | null): FolderRecord | null {
-  return readRecord(episodeDirectory(slug, number, language));
 }
 
 export function episodeDir(slug: string, number: string, language: string | null): Directory {

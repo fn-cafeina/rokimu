@@ -1,6 +1,5 @@
 import { Directory, File } from 'expo-file-system';
 import type { AppError, VideoServer } from '@/types';
-import { fetchSkipTimesCached } from './aniskip';
 import { SourceError, isCancelled } from '@/utils/errors';
 import { withAuthRetry } from '@/utils/retry';
 import { logger } from '@/utils/logger';
@@ -134,12 +133,7 @@ async function writeFolderRecord(
   target: EpisodeTarget,
   dir: Directory,
   language: string | null,
-  signal: AbortSignal,
 ): Promise<void> {
-  // The network is here anyway: capture the skip times now so an episode
-  // played offline still offers the skip button. A failed lookup only leaves
-  // the field out of the record.
-  const skip = await fetchSkipTimesCached(target.slug, target.title ?? '', target.number, { signal }).catch(() => null);
   const record: FolderRecord = {
     slug: target.slug,
     number: target.number,
@@ -148,7 +142,6 @@ async function writeFolderRecord(
     language,
     createdAt: Date.now(),
   };
-  if (skip != null && (skip.op != null || skip.ed != null)) record.skip = skip;
   await new File(dir, META_FILE).write(JSON.stringify(record));
 }
 
@@ -287,7 +280,7 @@ export async function downloadEpisode(
   const language = target.language ?? null;
   const dir = episodeDir(target.slug, target.number, language);
   await prepareFolder(target, dir, server, options.resume === true);
-  await writeFolderRecord(target, dir, language, signal);
+  await writeFolderRecord(target, dir, language);
 
   const init = playlist.initSegment != null
     ? await downloadInit(playlist.initSegment, dir, stream.headers, signal)

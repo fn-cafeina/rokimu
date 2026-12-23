@@ -65,16 +65,6 @@ export interface StreamUrlResult {
   contentType?: 'hls';
 }
 
-export interface SkipInterval {
-  start: number;
-  end: number;
-}
-
-export interface SkipTimes {
-  op: SkipInterval | null;
-  ed: SkipInterval | null;
-}
-
 export interface CacheEntry<T> {
   payload: T;
   expiration: number;

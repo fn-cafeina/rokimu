@@ -15,7 +15,6 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStreamPlayback } from './useStreamPlayback';
 import { useProgressSaving } from './useProgressSaving';
-import { useSkipTimes } from './useSkipTimes';
 import { useNextEpisodeCountdown } from './useNextEpisodeCountdown';
 
 function PlayerContent() {
@@ -96,7 +95,6 @@ function PlayerContent() {
 
   useStreamPlayback({ player, stream, streamUrl, streamEpNumber, slug, networkOkRef });
   useProgressSaving({ player, slug, title, image, currentEpNumber, streamUrl, streamStatus: stream.status, saveProgressRef });
-  const skipTimes = useSkipTimes({ slug, title, streamUrl, streamStatus: stream.status, streamEpNumber, networkOkRef });
 
   const hasPlayedRef = useRef(false);
 
@@ -141,7 +139,6 @@ function PlayerContent() {
         player={player}
         animeTitle={title}
         episodeNumber={currentEpNumber}
-        skipTimes={skipTimes}
         hasPrev={prevEpisode != null}
         hasNext={nextEpisode != null}
         loading={loading || streamUrl == null}
