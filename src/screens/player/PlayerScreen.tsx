@@ -4,7 +4,11 @@ import { PlayerControls } from '@/screens/player/components/PlayerControls';
 import { orderEpisodes } from '@/hooks/episodePagination';
 import { useAnimeDetail } from '@/hooks/useAnimeDetail';
 import { useEpisodeNavigation } from '@/hooks/useEpisodeNavigation';
-import { SEEK_TOLERANCE_SECONDS } from '@/config/player';
+import {
+  FORWARD_BUFFER_SECONDS,
+  MAX_BUFFER_BYTES,
+  SEEK_TOLERANCE_SECONDS,
+} from '@/config/player';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { usePlayerStore } from '@/stores/playerStore';
 import { setupImmersiveMode, cleanupImmersiveMode } from '@/services/playerUI';
@@ -41,10 +45,12 @@ function PlayerContent() {
 
   const player = useVideoPlayer(null, (instance) => {
     instance.loop = false;
-    // Default Android buffer is 20s; short skips then fall outside the buffer and stall
+    // Enough forward buffer for short skips without letting high-bitrate streams
+    // allocate unbounded memory
     instance.bufferOptions = {
-      preferredForwardBufferDuration: 90,
-      prioritizeTimeOverSizeThreshold: true,
+      preferredForwardBufferDuration: FORWARD_BUFFER_SECONDS,
+      maxBufferBytes: MAX_BUFFER_BYTES,
+      prioritizeTimeOverSizeThreshold: false,
     };
     // HLS sync points are segment starts (~6-10s apart); a few seconds of slack
     // snaps to them without the 10s window shifting every seek far off target
