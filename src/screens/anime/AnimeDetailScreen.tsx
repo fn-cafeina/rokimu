@@ -19,9 +19,11 @@ import { orderEpisodes } from '@/hooks/episodePagination';
 
 import { useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
-import { memo, useCallback, useMemo, useState } from 'react';
+import Feather from '@expo/vector-icons/Feather';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useSharedValue } from 'react-native-reanimated';
+import { ACCENT_COLOR } from '@/config/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCrossfade } from '@/hooks/useCrossfade';
 import type { Episode, HistoryItem } from '@/types';
@@ -44,11 +46,21 @@ const EpisodeRow = memo(function EpisodeRow({ slug, episode, entry, onPress, onD
   // so the bar is the only thing that reports the progress
   const barProgress = isWatched ? duration : progress;
 
+  const stateLabel = isWatched ? ', visto' : hasProgress ? `, ${Math.round(pct)}% visto` : '';
+
   return (
-    <AnimatedPressable onPress={() => onPress(episode)}>
-      <View className='rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden'>
+    <AnimatedPressable
+      onPress={() => onPress(episode)}
+      accessibilityLabel={`Episodio ${episode.number}${stateLabel}`}
+    >
+      <View className='rounded-xl bg-neutral-900 overflow-hidden'>
         <View className='flex-row items-center justify-between p-4'>
-          <Text className='text-base font-semibold text-white'>Episodio {episode.number}</Text>
+          <View className='flex-row items-center gap-2'>
+            <Text className='text-base font-semibold text-white'>Episodio {episode.number}</Text>
+            {isWatched ? (
+              <Feather name='check-circle' size={16} color={ACCENT_COLOR} />
+            ) : null}
+          </View>
           <View className='flex-row items-center gap-4'>
             <EpisodeDownloadButton
               slug={slug}
@@ -119,11 +131,11 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
 
   const showContent = view === 'content';
   const { keepSkeleton, skeletonStyle, contentStyle } = useCrossfade(showContent);
-  const [showTitle, setShowTitle] = useState(false);
+  const scrollY = useSharedValue(0);
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const scrolled = event.nativeEvent.contentOffset.y > 56;
-    setShowTitle((prev) => (prev === scrolled ? prev : scrolled));
-  }, []);
+    // eslint-disable-next-line react-hooks/immutability -- Reanimated shared values are mutable boxes by design; the compiler cannot model them
+    scrollY.value = event.nativeEvent.contentOffset.y;
+  }, [scrollY]);
 
   if (view === 'error') {
     return (
@@ -178,7 +190,7 @@ const AnimeDetailsContent = memo(function AnimeDetailsContent() {
               />
 
               <View className='absolute left-0 right-0 top-0' style={{ zIndex: 10, elevation: 10 }}>
-                <DetailTopBar anime={anime} onBack={navigateBack} showTitle={showTitle} />
+                <DetailTopBar anime={anime} onBack={navigateBack} scrollY={scrollY} />
               </View>
 
               <EpisodeSheetModal
