@@ -31,15 +31,19 @@ export function SeekBar({
   onSeekEnd,
 }: SeekBarProps) {
   const [slidingValue, setSlidingValue] = useState<number | null>(null);
-  const [pendingSeek, setPendingSeek] = useState<number | null>(null);
+  const [pendingSeek, setPendingSeek] = useState<{ target: number; from: number } | null>(null);
 
-  // Render-phase latch: once playback catches up to a pending seek, hand
-  // control back to playback instead of pinning the slider.
-  if (pendingSeek != null && Math.abs(currentTime - pendingSeek) < 1) {
+  // Render-phase latch: once playback reaches the target, or lands elsewhere
+  // (a keyframe snap can put it seconds away), hand control back to playback.
+  if (
+    pendingSeek != null
+    && (Math.abs(currentTime - pendingSeek.target) <= 1.5
+      || Math.abs(currentTime - pendingSeek.from) > 0.5)
+  ) {
     setPendingSeek(null);
   }
 
-  const displayTime = slidingValue ?? pendingSeek ?? currentTime;
+  const displayTime = slidingValue ?? pendingSeek?.target ?? currentTime;
   const isSliding = slidingValue != null;
 
   return (
@@ -62,18 +66,12 @@ export function SeekBar({
             onSlidingStart={() => {
               onSeekStart();
               setSlidingValue(player.currentTime);
-              // Boosts codec rate and avoids decoder flush while dragging
-              // eslint-disable-next-line react-hooks/immutability -- scrubbing flags live on the imperative player handle
-              player.scrubbingModeOptions = { scrubbingModeEnabled: true };
             }}
             onSlidingComplete={(v) => {
-              // Must run even if loading: leaving scrubbing enabled
-              // suppresses playback on Android indefinitely
-              // eslint-disable-next-line react-hooks/immutability -- scrubbing flags live on the imperative player handle
-              player.scrubbingModeOptions = { scrubbingModeEnabled: false };
               if (!loading) {
+                // eslint-disable-next-line react-hooks/immutability -- expo-video player is a native imperative handle; seeking mutates it by design
                 player.currentTime = v;
-                setPendingSeek(v);
+                setPendingSeek({ target: v, from: currentTime });
                 setSlidingValue(null);
                 onSeekEnd();
               }

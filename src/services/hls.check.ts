@@ -172,6 +172,23 @@ b.m4s
   assert.match(text, /#EXTINF:9.5,\nseg_00000\.ts/);
   assert.match(text, /#EXT-X-ENDLIST/);
   assert.doesNotMatch(text, /#EXT-X-KEY|https?:\/\//);
+  assert.doesNotMatch(text, /#EXT-X-INDEPENDENT-SEGMENTS/);
+}
+
+// Independent segments survive parsing and the local rewrite: seeking may then
+// snap to the start of the next segment too
+{
+  const playlist = parseMediaPlaylist(
+    '#EXTM3U\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXTINF:6,\nseg.ts\n',
+    BASE,
+  );
+  assert.equal(playlist.hasIndependentSegments, true);
+  const local = buildLocalPlaylist({
+    targetDuration: 6,
+    segments: [{ duration: 6, file: 'seg_00000.ts' }],
+    independentSegments: playlist.hasIndependentSegments,
+  });
+  assert.match(local, /#EXT-X-INDEPENDENT-SEGMENTS/);
 }
 
 // Encrypted segments keep their key and an explicit IV, so the player decrypts

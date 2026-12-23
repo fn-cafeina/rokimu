@@ -94,7 +94,13 @@ export function useStreamPlayback({
       // for the first episode and for every following one alike
       if (loadedUrlRef.current !== streamUrl) {
         loadedUrlRef.current = streamUrl;
-        await player.replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined, contentType: streamContentType });
+        try {
+          await player.replaceAsync({ uri: streamUrl, headers: streamHeaders ?? undefined, contentType: streamContentType });
+        } catch (error) {
+          loadedUrlRef.current = null;
+          if (!cancelled) reportVideoFailure(streamUrl, error instanceof Error ? error.message : undefined);
+          return;
+        }
         if (cancelled) return;
       }
       const seekKey = `${slug}_${streamEpNumber}`;

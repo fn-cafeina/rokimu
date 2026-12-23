@@ -253,6 +253,7 @@ async function writeLocalPlaylist(
       targetDuration: playlist.targetDuration,
       segments: localSegments,
       initFile: init?.file ?? null,
+      independentSegments: playlist.hasIndependentSegments,
     }),
   );
   return playlistFile;

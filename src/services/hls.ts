@@ -28,6 +28,8 @@ export interface HlsSegment {
 export interface HlsMediaPlaylist {
   targetDuration: number;
   mediaSequence: number;
+  /** Every segment starts with a sync sample, so seeking may snap to any segment start */
+  hasIndependentSegments: boolean;
   segments: HlsSegment[];
   initSegment: HlsInitSegment | null;
 }
@@ -121,6 +123,7 @@ function parseMap(value: string, baseUrl: string): HlsInitSegment {
 interface PlaylistState {
   targetDuration: number;
   mediaSequence: number;
+  hasIndependentSegments: boolean;
   currentKey: HlsKey | null;
   currentMap: HlsInitSegment | null;
   initUri: string | null;
@@ -131,6 +134,10 @@ interface PlaylistState {
 
 /** Applies one `#EXT-X-*` header to the parser state. Returns false for other tags. */
 function applyHeader(line: string, state: PlaylistState, baseUrl: string): boolean {
+  if (line === '#EXT-X-INDEPENDENT-SEGMENTS') {
+    state.hasIndependentSegments = true;
+    return true;
+  }
   if (line.startsWith('#EXT-X-TARGETDURATION:')) {
     state.targetDuration = parseInt(line.slice('#EXT-X-TARGETDURATION:'.length), 10) || 0;
     return true;
@@ -176,6 +183,7 @@ export function parseMediaPlaylist(body: string, baseUrl: string): HlsMediaPlayl
   const state: PlaylistState = {
     targetDuration: 0,
     mediaSequence: 0,
+    hasIndependentSegments: false,
     currentKey: null,
     currentMap: null,
     initUri: null,
@@ -212,6 +220,7 @@ export function parseMediaPlaylist(body: string, baseUrl: string): HlsMediaPlayl
       ? state.targetDuration
       : Math.ceil(Math.max(0, ...segments.map((s) => s.duration))),
     mediaSequence: state.mediaSequence,
+    hasIndependentSegments: state.hasIndependentSegments,
     segments,
     initSegment: state.currentMap,
   };
@@ -250,6 +259,7 @@ export function buildLocalPlaylist(input: {
   targetDuration: number;
   segments: LocalPlaylistSegment[];
   initFile?: string | null;
+  independentSegments?: boolean;
 }): string {
   const lines = [
     '#EXTM3U',
@@ -258,6 +268,7 @@ export function buildLocalPlaylist(input: {
     '#EXT-X-MEDIA-SEQUENCE:0',
     '#EXT-X-PLAYLIST-TYPE:VOD',
   ];
+  if (input.independentSegments === true) lines.push('#EXT-X-INDEPENDENT-SEGMENTS');
   if (input.initFile != null) lines.push(`#EXT-X-MAP:URI="${input.initFile}"`);
   let encrypted = false;
   for (const segment of input.segments) {

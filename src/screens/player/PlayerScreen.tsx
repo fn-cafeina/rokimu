@@ -45,9 +45,9 @@ function PlayerContent() {
       preferredForwardBufferDuration: 90,
       prioritizeTimeOverSizeThreshold: true,
     };
-    // Exact seeks force re-decoding from the previous keyframe; a small tolerance lets
-    // ExoPlayer snap to a nearby keyframe, making ±10s skips near-instant
-    instance.seekTolerance = { toleranceBefore: 1, toleranceAfter: 1 };
+    // HLS sync points are segment starts (~6-10s apart); a tighter window almost
+    // never matches one, so ExoPlayer decodes and discards from the segment keyframe
+    instance.seekTolerance = { toleranceBefore: 10, toleranceAfter: 10 };
     // Drives the progress bar; polling the player from JS re-rendered the whole
     // screen four times a second for the same value
     instance.timeUpdateEventInterval = 0.5;
@@ -116,41 +116,42 @@ function PlayerContent() {
   }, [player, nextEpisode, startNextEpisodeCountdown]);
 
   // A failed stream resolution is a real failure: show it honestly with a
-  // retry that re-runs the full servers + stream path
-  if (stream.status === 'error') {
-    const retryNumber = currentEpNumber || number;
-    return (
-      <View className='flex-1 bg-black'>
-        <ErrorState
-          error={stream.error}
-          onRetry={() => {
-            if (retryNumber) void resolveAndPlay(slug, { number: retryNumber });
-          }}
-        />
-      </View>
-    );
-  }
+  // retry that re-runs the full servers + stream path. The VideoView stays
+  // mounted: replacing it with a new one on Android leaves a reused player
+  // playing audio against a black surface.
+  const retryNumber = currentEpNumber || number;
 
   return (
     <View className='flex-1 bg-black'>
       <StatusBar hidden />
-      <VideoView key={streamUrl ?? 'no-stream'} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit='contain' />
-      <PlayerControls
-        player={player}
-        animeTitle={title}
-        episodeNumber={currentEpNumber}
-        hasPrev={prevEpisode != null}
-        hasNext={nextEpisode != null}
-        loading={loading || streamUrl == null}
-        insetTop={insets.top}
-        nextEpisodeCountdown={nextEpisodeCountdown}
-        nextEpisodeNumber={nextEpisode?.number ?? null}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        onBack={handleBack}
-        onCancelNextEpisode={cancelNextEpisode}
-        onConfirmNextEpisode={confirmNextEpisode}
-      />
+      <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit='contain' />
+      {stream.status === 'error' ? (
+        <View className='absolute inset-0 bg-black' style={{ elevation: 10 }}>
+          <ErrorState
+            error={stream.error}
+            onRetry={() => {
+              if (retryNumber) void resolveAndPlay(slug, { number: retryNumber });
+            }}
+          />
+        </View>
+      ) : (
+        <PlayerControls
+          player={player}
+          animeTitle={title}
+          episodeNumber={currentEpNumber}
+          hasPrev={prevEpisode != null}
+          hasNext={nextEpisode != null}
+          loading={loading || streamUrl == null}
+          insetTop={insets.top}
+          nextEpisodeCountdown={nextEpisodeCountdown}
+          nextEpisodeNumber={nextEpisode?.number ?? null}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onBack={handleBack}
+          onCancelNextEpisode={cancelNextEpisode}
+          onConfirmNextEpisode={confirmNextEpisode}
+        />
+      )}
     </View>
   );
 }
